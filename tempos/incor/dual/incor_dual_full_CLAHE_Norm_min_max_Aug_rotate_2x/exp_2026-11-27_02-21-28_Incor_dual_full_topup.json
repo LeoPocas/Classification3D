@@ -1,0 +1,99 @@
+{
+    "timestamp": "2026-11-27_02-21-28",
+    "duration": "1:16:09",
+    "group": "incor/dual/incor_dual_full_CLAHE_Norm_min_max_Aug_rotate_2x",
+    "config": {
+        "dataset": "incor",
+        "model_mode": "dual",
+        "experiment_name": "Incor_dual_full_topup",
+        "description": "Volumes sistole/diastole processados em entradas separadas.",
+        "epochs": 300,
+        "batch_size": 8,
+        "predictions_batch_size": 4,
+        "learning_rate": 0.0001,
+        "test_split": 0.1,
+        "random_seed": 416767,
+        "training_data_fraction": 1.0,
+        "early_stopping": false,
+        "preprocessing": {
+            "apply_roi": false,
+            "apply_clahe": true,
+            "normalization": "min_max",
+            "resampling": false,
+            "augmentation": "rotate",
+            "augmentation_rate": 2.0,
+            "save_debug_images": false
+        },
+        "save_weights": true,
+        "weights_filename_loss": "incor_topup_full_loss.weights_plan_15_run_1.keras",
+        "weights_filename_auc": "incor_topup_full_auc.weights_plan_15_run_1.keras"
+    },
+    "results": {
+        "timing": {
+            "load_data_seconds": 65.0209391117096,
+            "training_seconds": 4492.678954362869,
+            "testing_seconds": 10.68297529220581
+        },
+        "final_train_loss": 4.923301821690984e-05,
+        "final_train_accuracy": 1.0,
+        "final_val_loss": 0.004934461787343025,
+        "final_val_accuracy": 1.0,
+        "test_results_raw": [
+            0.5982846617698669,
+            0.8888888955116272,
+            0.949722170829773
+        ],
+        "test_accuracy": 0.8888888955116272,
+        "test_auc": 0.949722170829773,
+        "confusion_matrix": [
+            [
+                26,
+                1,
+                3
+            ],
+            [
+                1,
+                25,
+                4
+            ],
+            [
+                1,
+                0,
+                29
+            ]
+        ],
+        "classification_report": {
+            "NOR": {
+                "precision": 0.9285714285714286,
+                "recall": 0.8666666666666667,
+                "f1-score": 0.896551724137931,
+                "support": 30.0
+            },
+            "DCM": {
+                "precision": 0.9615384615384616,
+                "recall": 0.8333333333333334,
+                "f1-score": 0.8928571428571429,
+                "support": 30.0
+            },
+            "HCM": {
+                "precision": 0.8055555555555556,
+                "recall": 0.9666666666666667,
+                "f1-score": 0.8787878787878788,
+                "support": 30.0
+            },
+            "accuracy": 0.8888888888888888,
+            "macro avg": {
+                "precision": 0.8985551485551486,
+                "recall": 0.888888888888889,
+                "f1-score": 0.8893989152609842,
+                "support": 90.0
+            },
+            "weighted avg": {
+                "precision": 0.8985551485551486,
+                "recall": 0.8888888888888888,
+                "f1-score": 0.8893989152609844,
+                "support": 90.0
+            }
+        }
+    }
+}

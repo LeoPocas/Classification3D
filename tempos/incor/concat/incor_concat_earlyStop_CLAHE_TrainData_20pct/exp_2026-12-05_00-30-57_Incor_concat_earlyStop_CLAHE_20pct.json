@@ -1,0 +1,105 @@
+{
+    "timestamp": "2026-12-05_00-30-57",
+    "duration": "0:02:36",
+    "group": "incor/concat/incor_concat_earlyStop_CLAHE_TrainData_20pct",
+    "config": {
+        "dataset": "incor",
+        "model_mode": "concat",
+        "experiment_name": "Incor_concat_earlyStop_CLAHE_20pct",
+        "description": "Incor com 20% dos dados de treinamento.",
+        "epochs": 300,
+        "batch_size": 8,
+        "predictions_batch_size": 4,
+        "learning_rate": 0.0001,
+        "test_split": 0.1,
+        "random_seed": 416767,
+        "training_data_fraction": 0.2,
+        "early_stopping": true,
+        "preprocessing": {
+            "apply_roi": false,
+            "apply_clahe": true,
+            "normalization": null,
+            "resampling": false,
+            "augmentation": null,
+            "augmentation_rate": 0.0,
+            "save_debug_images": false
+        },
+        "save_weights": true,
+        "weights_filename_loss": "incor_20pct_concat_loss.weights_plan_4_run_2.keras",
+        "weights_filename_auc": "incor_20pct_concat_auc.weights_plan_4_run_2.keras"
+    },
+    "results": {
+        "timing": {
+            "load_data_seconds": 2.671990156173706,
+            "training_seconds": 137.89177346229553,
+            "testing_seconds": 15.20376992225647
+        },
+        "best_epoch": 54,
+        "best_val_loss": 0.7923598289489746,
+        "best_val_accuracy": 0.6666666865348816,
+        "best_val_auc": 0.8888888955116272,
+        "last_epoch_executed": 100,
+        "final_train_loss": 0.004388279281556606,
+        "final_train_accuracy": 1.0,
+        "final_val_loss": 1.5340489149093628,
+        "final_val_accuracy": 0.5,
+        "final_val_auc": 0.756944477558136,
+        "test_results_raw": [
+            2.5565476417541504,
+            0.46666666865348816,
+            0.6830556392669678
+        ],
+        "test_accuracy": 0.46666666865348816,
+        "test_auc": 0.6830556392669678,
+        "confusion_matrix": [
+            [
+                2,
+                9,
+                19
+            ],
+            [
+                0,
+                15,
+                15
+            ],
+            [
+                0,
+                5,
+                25
+            ]
+        ],
+        "classification_report": {
+            "NOR": {
+                "precision": 1.0,
+                "recall": 0.06666666666666667,
+                "f1-score": 0.125,
+                "support": 30.0
+            },
+            "DCM": {
+                "precision": 0.5172413793103449,
+                "recall": 0.5,
+                "f1-score": 0.5084745762711864,
+                "support": 30.0
+            },
+            "HCM": {
+                "precision": 0.423728813559322,
+                "recall": 0.8333333333333334,
+                "f1-score": 0.5617977528089888,
+                "support": 30.0
+            },
+            "accuracy": 0.4666666666666667,
+            "macro avg": {
+                "precision": 0.6469900642898889,
+                "recall": 0.4666666666666666,
+                "f1-score": 0.39842410969339176,
+                "support": 90.0
+            },
+            "weighted avg": {
+                "precision": 0.646990064289889,
+                "recall": 0.4666666666666667,
+                "f1-score": 0.3984241096933917,
+                "support": 90.0
+            }
+        }
+    }
+}

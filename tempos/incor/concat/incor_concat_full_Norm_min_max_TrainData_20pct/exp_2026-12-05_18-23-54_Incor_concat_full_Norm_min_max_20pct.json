@@ -1,0 +1,35 @@
+{
+    "timestamp": "2026-12-05_18-23-54",
+    "duration": "0:05:43",
+    "group": "incor/concat/incor_concat_full_Norm_min_max_TrainData_20pct",
+    "config": {
+        "dataset": "incor",
+        "model_mode": "concat",
+        "experiment_name": "Incor_concat_full_Norm_min_max_20pct",
+        "description": "Incor com 20% dos dados de treinamento.",
+        "epochs": 300,
+        "batch_size": 8,
+        "predictions_batch_size": 4,
+        "learning_rate": 0.0001,
+        "test_split": 0.1,
+        "random_seed": 416767,
+        "training_data_fraction": 0.2,
+        "early_stopping": false,
+        "preprocessing": {
+            "apply_roi": false,
+            "apply_clahe": false,
+            "normalization": "min_max",
+            "resampling": false,
+            "augmentation": null,
+            "augmentation_rate": 0.0,
+            "save_debug_images": false
+        },
+        "save_weights": true,
+        "weights_filename_loss": "incor_20pct_concat_loss.weights_plan_15_run_8.keras",
+        "weights_filename_auc": "incor_20pct_concat_auc.weights_plan_15_run_8.keras"
+    },
+    "results": {
+        "error": "[Errno 2] No such file or directory: '/Classification3D/./weights/incor_20pct_concat_loss.weights_plan_15_run_8.keras'",
+        "traceback": "Traceback (most recent call last):\n  File \"/Classification3D/experiment_controller.py\", line 222, in execute_single_training\n    training_results = concat_runner(config, model_mode)\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Classification3D/models/incor/incorConcatRunner.py\", line 155, in run_incor_concat_training\n    model.load_weights(best_weights_path)\n  File \"/usr/local/lib/python3.11/dist-packages/keras/src/utils/traceback_utils.py\", line 122, in error_handler\n    raise e.with_traceback(filtered_tb) from None\n  File \"/usr/lib/python3.11/zipfile.py\", line 1286, in __init__\n    raise\nFileNotFoundError: [Errno 2] No such file or directory: '/Classification3D/./weights/incor_20pct_concat_loss.weights_plan_15_run_8.keras'\n"
+    }
+}
