@@ -10,6 +10,7 @@ __pycache__/
 ACDC/ 
 log_*
 
+dados_drive/
 acdc.py
 testeIncor.py
 teste.py
