@@ -63,8 +63,10 @@ def run_incor_dual_training(config):
     learning_rate = config.get("learning_rate", 0.0001)
     training_data_fraction = config.get("training_data_fraction", 1.0)
     pred_batch_size = config.get("predictions_batch_size", 4)
-    weights_loss_name = config.get("weights_filename_loss", "incorMax2_loss.weights.keras")
-    weights_auc_name = config.get("weights_filename_auc", "incorMax2_auc.weights.keras")
+    # weights_loss_name = config.get("weights_filename_loss", "incorMax2_loss.weights.keras")
+    # weights_auc_name = config.get("weights_filename_auc", "incorMax2_auc.weights.keras")
+    weights_loss_name = "incorMax2_loss.weights.keras"
+    weights_auc_name = "incorMax2_auc.weights.keras"
     
     # Parâmetros de pré-processamento vindos do config
     preprocess_params = config.get("preprocessing", {})
@@ -176,6 +178,8 @@ def run_incor_dual_training(config):
 
     gc.collect()
     
+    best_loss_idx = int(np.argmin(history.history['val_loss']))
+    
     # Retornar dicionário com resultados importantes para o log
     return {
         "timing": {
@@ -183,10 +187,20 @@ def run_incor_dual_training(config):
             "training_seconds": train_duration,
             "testing_seconds": test_duration
         },
-        "final_train_loss": history.history['loss'][-1],
-        "final_train_accuracy": history.history['accuracy'][-1],
-        "final_val_loss": history.history['val_loss'][-1],
-        "final_val_accuracy": history.history['val_accuracy'][-1],
+        # --- DADOS DA MELHOR ÉPOCA (Pesos que foram carregados para o Teste) ---
+        "best_epoch": best_loss_idx + 1,
+        "best_val_loss": float(history.history['val_loss'][best_loss_idx]),
+        "best_val_accuracy": float(history.history['val_accuracy'][best_loss_idx]),
+        "best_val_auc": float(history.history['val_auc'][best_loss_idx]),
+        
+        # --- DADOS DA ÚLTIMA ÉPOCA EXECUTADA ---
+        "last_epoch_executed": len(history.history['loss']),
+        "final_train_loss": float(history.history['loss'][-1]),
+        "final_train_accuracy": float(history.history['accuracy'][-1]),
+        "final_val_loss": float(history.history['val_loss'][-1]),
+        "final_val_accuracy": float(history.history['val_accuracy'][-1]),
+        "final_val_auc": float(history.history['val_auc'][-1]),
+        # Resultados no conjunto de Teste
         "test_results_raw": results, # [loss, accuracy, auc]
         "test_accuracy": results[1] if len(results) > 1 else None,
         "test_auc": results[2] if len(results) > 2 else None,

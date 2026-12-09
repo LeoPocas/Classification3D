@@ -60,8 +60,10 @@ def run_incor_concat_training(config, model_mode):
     learning_rate = config.get("learning_rate", 0.0001)
     training_data_fraction = config.get("training_data_fraction", 1.0)
     pred_batch_size = config.get("predictions_batch_size", 4)
-    weights_loss_name = config.get("weights_filename_loss", "incorConcat_loss.weights.keras")
-    weights_auc_name = config.get("weights_filename_auc", "incorConcat_auc.weights.keras")
+    weights_loss_name = "incorMax2_loss.weights.keras"
+    weights_auc_name = "incorMax2_auc.weights.keras"
+    # weights_loss_name = config.get("weights_filename_loss", "incorConcat_loss.weights.keras")
+    # weights_auc_name = config.get("weights_filename_auc", "incorConcat_auc.weights.keras")
     
     preprocess_params = config.get("preprocessing", {})
     

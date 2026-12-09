@@ -301,7 +301,7 @@ def load_mms_data(
 
 def load_mms_data_dual_input(
     training=True,
-    data_path=MMs_PATH,
+    data_path=MMs_REESPACADO,
     csv_path=CSV_PATH,
     target_shape=TARGET_SHAPE,
     label_mapping=LABEL_MAPPING_MMS,
