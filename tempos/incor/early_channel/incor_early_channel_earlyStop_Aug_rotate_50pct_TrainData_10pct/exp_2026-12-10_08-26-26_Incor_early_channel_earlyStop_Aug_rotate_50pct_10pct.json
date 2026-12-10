@@ -1,0 +1,105 @@
+{
+    "timestamp": "2026-12-10_08-26-26",
+    "duration": "0:02:31",
+    "group": "incor/early_channel/incor_early_channel_earlyStop_Aug_rotate_50pct_TrainData_10pct",
+    "config": {
+        "dataset": "incor",
+        "model_mode": "early_channel",
+        "experiment_name": "Incor_early_channel_earlyStop_Aug_rotate_50pct_10pct",
+        "description": "Incor com 10% dos dados de treinamento.",
+        "epochs": 300,
+        "batch_size": 8,
+        "predictions_batch_size": 4,
+        "learning_rate": 0.0001,
+        "test_split": 0.1,
+        "random_seed": 416767,
+        "training_data_fraction": 0.1,
+        "early_stopping": true,
+        "preprocessing": {
+            "apply_roi": false,
+            "apply_clahe": false,
+            "normalization": null,
+            "resampling": false,
+            "augmentation": "rotate",
+            "augmentation_rate": 0.5,
+            "save_debug_images": false
+        },
+        "save_weights": true,
+        "weights_filename_loss": "incor_10pct_early_channel_loss.weights_plan_50_run_11.keras",
+        "weights_filename_auc": "incor_10pct_early_channel_auc.weights_plan_50_run_11.keras"
+    },
+    "results": {
+        "timing": {
+            "load_data_seconds": 2.608502149581909,
+            "training_seconds": 133.7112591266632,
+            "testing_seconds": 14.22899866104126
+        },
+        "best_epoch": 170,
+        "best_val_loss": 0.008336626924574375,
+        "best_val_accuracy": 1.0,
+        "best_val_auc": 1.0,
+        "last_epoch_executed": 210,
+        "final_train_loss": 0.0035464621614664793,
+        "final_train_accuracy": 1.0,
+        "final_val_loss": 0.7914546132087708,
+        "final_val_accuracy": 0.800000011920929,
+        "final_val_auc": 0.9399999976158142,
+        "test_results_raw": [
+            0.9979248642921448,
+            0.6888889074325562,
+            0.8595678806304932
+        ],
+        "test_accuracy": 0.6888889074325562,
+        "test_auc": 0.8595678806304932,
+        "confusion_matrix": [
+            [
+                18,
+                5,
+                7
+            ],
+            [
+                1,
+                20,
+                9
+            ],
+            [
+                2,
+                4,
+                24
+            ]
+        ],
+        "classification_report": {
+            "NOR": {
+                "precision": 0.8571428571428571,
+                "recall": 0.6,
+                "f1-score": 0.7058823529411765,
+                "support": 30.0
+            },
+            "DCM": {
+                "precision": 0.6896551724137931,
+                "recall": 0.6666666666666666,
+                "f1-score": 0.6779661016949152,
+                "support": 30.0
+            },
+            "HCM": {
+                "precision": 0.6,
+                "recall": 0.8,
+                "f1-score": 0.6857142857142857,
+                "support": 30.0
+            },
+            "accuracy": 0.6888888888888889,
+            "macro avg": {
+                "precision": 0.7155993431855502,
+                "recall": 0.6888888888888888,
+                "f1-score": 0.6898542467834593,
+                "support": 90.0
+            },
+            "weighted avg": {
+                "precision": 0.7155993431855501,
+                "recall": 0.6888888888888889,
+                "f1-score": 0.6898542467834591,
+                "support": 90.0
+            }
+        }
+    }
+}
