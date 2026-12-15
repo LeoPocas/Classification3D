@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Índice Clínico Ortogonal — Explorador Interativo</title>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-alt: #273549;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --danger: #f43f5e;
+      --success: #10b981;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      min-height: 100vh;
+    }
+    aside {
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      padding: 16px;
+      overflow-y: auto;
+      max-height: 100vh;
+      position: sticky;
+      top: 0;
+    }
+    main {
+      padding: 18px 22px;
+      overflow-x: hidden;
+    }
+    h1 { font-size: 1.05rem; margin: 0 0 12px 0; color: var(--accent); }
+    h2 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin: 16px 0 8px 0; border-bottom: 1px solid var(--border); padding-bottom: 4px; }
+    .filter-block { margin-bottom: 12px; }
+    .filter-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; font-size: 0.82rem; font-weight: 600; }
+    .mini-btn {
+      background: var(--panel-alt);
+      color: var(--accent);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 2px 6px;
+      font-size: 0.72rem;
+      cursor: pointer;
+    }
+    .mini-btn:hover { background: #334155; }
+    .checkbox-list {
+      max-height: 135px;
+      overflow-y: auto;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px;
+    }
+    .checkbox-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      padding: 2px 3px;
+      border-radius: 4px;
+    }
+    .checkbox-item:hover { background: var(--panel-alt); }
+    .checkbox-item label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1;
+    }
+    .only-btn {
+      opacity: 0.65;
+      font-size: 0.68rem;
+      background: transparent;
+      color: var(--accent);
+      border: 1px solid transparent;
+      cursor: pointer;
+      padding: 1px 4px;
+      border-radius: 3px;
+    }
+    .checkbox-item:hover .only-btn { opacity: 1; border-color: var(--border); }
+    .param-row { margin-bottom: 9px; font-size: 0.78rem; }
+    .param-top { display: flex; justify-content: space-between; margin-bottom: 2px; }
+    .param-top span.val { color: var(--accent); font-family: monospace; font-weight: bold; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+    }
+    .mode-switch button {
+      background: var(--panel-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+    .mode-switch button.active {
+      background: var(--accent);
+      color: #0f172a;
+      border-color: var(--accent);
+    }
+    .plots-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+      background: var(--panel);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    th, td { padding: 7px 9px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { background: var(--panel-alt); color: var(--accent); font-weight: 600; }
+    tr:hover td { background: rgba(56, 189, 248, 0.08); }
+    .badge-pareto { background: rgba(244, 63, 94, 0.2); color: #fda4af; padding: 2px 6px; border-radius: 4px; font-weight: 600; }
+    @media (max-width: 1150px) {
+      body { grid-template-columns: 1fr; }
+      aside { position: static; max-height: none; }
+      .plots-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <aside>
+    <h1>Filtros &amp; Parâmetros</h1>
+
+    <div style="display:flex; gap:6px; margin-bottom:10px;">
+      <button type="button" class="mini-btn" style="flex:1; padding:5px;" onclick="resetAllFilters()">Resetar Filtros</button>
+      <button type="button" class="mini-btn" style="flex:1; padding:5px;" onclick="loadPresetForSelection()">Preset do Estrato</button>
+    </div>
+
+    <h2>Filtros de Experimentos</h2>
+    <div id="filters-container"></div>
+
+    <h2>Parâmetros da Curva Híbrida</h2>
+    <div class="param-row">
+      <div class="param-top"><span>ΔB_max (Teto assintótico)</span><span class="val" id="val-dbmax">0.81</span></div>
+      <input type="range" id="param-dbmax" min="0.20" max="1.00" step="0.01" value="0.81" />
+    </div>
+    <div class="param-row">
+      <div class="param-top"><span>T_sat (Joelho em min)</span><span class="val" id="val-tsat">4.0</span></div>
+      <input type="range" id="param-tsat" min="0.5" max="20.0" step="0.5" value="4.0" />
+    </div>
+    <div class="param-row">
+      <div class="param-top"><span>T_budget (Orçamento em min)</span><span class="val" id="val-tbudget">32.4</span></div>
+      <input type="range" id="param-tbudget" min="2.0" max="120.0" step="0.5" value="32.4" />
+    </div>
+    <div class="param-row">
+      <div class="param-top"><span>λ (Inclinação linear)</span><span class="val" id="val-lambda">0.0005</span></div>
+      <input type="range" id="param-lambda" min="0.0000" max="0.0050" step="0.0001" value="0.0005" />
+    </div>
+    <div class="param-row">
+      <div class="param-top"><span>α_pen (Penalidade déficit)</span><span class="val" id="val-alpha">4.0</span></div>
+      <input type="range" id="param-alpha" min="0.5" max="10.0" step="0.5" value="4.0" />
+    </div>
+    <div class="param-row">
+      <div class="param-top">
+        <label style="display:flex; align-items:center; gap:5px; cursor:pointer;">
+          <input type="checkbox" id="use-bref-override" checked />
+          <span>Sobrescrever b_ref</span>
+        </label>
+        <span class="val" id="val-bref">0.55</span>
+      </div>
+      <input type="range" id="param-bref" min="0.10" max="0.90" step="0.01" value="0.55" />
+    </div>
+  </aside>
+
+  <main>
+    <div class="toolbar">
+      <div class="mode-switch">
+        <button type="button" id="btn-mode-db" class="active" onclick="setSpaceMode('db')">Espaço Ganho Clínico (ΔB_rel × Tempo)</button>
+        <button type="button" id="btn-mode-loss" onclick="setSpaceMode('loss')">Espaço Perda Clínica (Loss × Tempo)</button>
+      </div>
+      <div style="font-size:0.82rem; color:var(--muted);">
+        Exibindo <strong id="count-visible" style="color:var(--text);">0</strong> de <strong id="count-total">0</strong> grupos
+        | <label style="cursor:pointer;"><input type="checkbox" id="show-projections" checked /> Linhas de projeção</label>
+      </div>
+    </div>
+
+    <div class="plots-grid">
+      <div class="card"><div id="plot-main" style="height:490px;"></div></div>
+      <div class="card"><div id="plot-score" style="height:490px;"></div></div>
+    </div>
+
+    <div class="card">
+      <div style="font-size:0.85rem; font-weight:600; margin-bottom:8px; color:var(--accent);">
+        Ranking Dinâmico (Pontos Não Dominados no Filtro Atual em Destaque)
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Pareto</th>
+              <th>Partição</th>
+              <th>Modelo</th>
+              <th>Método</th>
+              <th>Pré-processamento (Group)</th>
+              <th>Tempo (m)</th>
+              <th>ΔB_rel</th>
+              <th>Loss</th>
+              <th>d_⊥</th>
+              <th>η_orth</th>
+              <th>I_hybrid</th>
+            </tr>
+          </thead>
+          <tbody id="ranking-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+<script>
+const RAW_DATA = [{"Dataset":"incor","Train_Regime":"100pct","Model":"dual","Stopping":"early_stop","Technique":"incor_dual_earlyStop","Group":"incor_dual_earlyStop_CLAHE_Norm_min_max_Aug_rotate_100pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_100pct","Runs":15,"accuracy":0.8740740741,"b_ref":0.55,"b_candidate":0.9168518519,"delta_b_rel":0.8152263374,"loss_ref":0.45,"loss_cand":0.0831481481,"train_minutes":26.8244565797},{"Dataset":"incor","Train_Regime":"100pct","Model":"early_channel","Stopping":"early_stop","Technique":"incor_early_channel_earlyStop","Group":"incor_early_channel_earlyStop_CLAHE_Norm_min_max_Aug_rotate_50pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_50pct","Runs":15,"accuracy":0.8725925926,"b_ref":0.55,"b_candidate":0.912962963,"delta_b_rel":0.8065843621,"loss_ref":0.45,"loss_cand":0.087037037,"train_minutes":9.8979549101},{"Dataset":"incor","Train_Regime":"100pct","Model":"early_channel","Stopping":"full","Technique":"incor_early_channel_full","Group":"incor_early_channel_full_CLAHE_Norm_min_max_Aug_rotate_100pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_100pct","Runs":15,"accuracy":0.8733333333,"b_ref":0.55,"b_candidate":0.9146296296,"delta_b_rel":0.8102880658,"loss_ref":0.45,"loss_cand":0.0853703704,"train_minutes":27.0217781459},{"Dataset":"incor","Train_Regime":"100pct","Model":"early_channel","Stopping":"full","Technique":"incor_early_channel_full","Group":"incor_early_channel_full_CLAHE_Norm_min_max_Aug_rotate_50pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_50pct","Runs":15,"accuracy":0.8703703704,"b_ref":0.55,"b_candidate":0.912962963,"delta_b_rel":0.8065843621,"loss_ref":0.45,"loss_cand":0.087037037,"train_minutes":20.4981357225},{"Dataset":"incor","Train_Regime":"100pct","Model":"early_channel","Stopping":"full","Technique":"incor_early_channel_full","Group":"incor_early_channel_full_CLAHE_Norm_min_max_Aug_rotate_2x","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_2x","Runs":15,"accuracy":0.8748148148,"b_ref":0.55,"b_candidate":0.915,"delta_b_rel":0.8111111111,"loss_ref":0.45,"loss_cand":0.085,"train_minutes":39.9572734745},{"Dataset":"incor","Train_Regime":"100pct","Model":"dual","Stopping":"full","Technique":"incor_dual_full","Group":"incor_dual_full_CLAHE_Norm_min_max_Aug_rotate_100pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_100pct","Runs":15,"accuracy":0.8755555556,"b_ref":0.55,"b_candidate":0.9166666667,"delta_b_rel":0.8148148148,"loss_ref":0.45,"loss_cand":0.0833333333,"train_minutes":49.611189167},{"Dataset":"incor","Train_Regime":"100pct","Model":"dual","Stopping":"full","Technique":"incor_dual_full","Group":"incor_dual_full_CLAHE","Preprocessing":"CLAHE","Runs":15,"accuracy":0.8659259259,"b_ref":0.55,"b_candidate":0.9101851852,"delta_b_rel":0.8004115226,"loss_ref":0.45,"loss_cand":0.0898148148,"train_minutes":25.9979800741},{"Dataset":"incor","Train_Regime":"100pct","Model":"dual","Stopping":"early_stop","Technique":"incor_dual_earlyStop","Group":"incor_dual_earlyStop_Aug_rotate_100pct","Preprocessing":"Aug_rotate_100pct","Runs":15,"accuracy":0.8585185185,"b_ref":0.55,"b_candidate":0.9107407407,"delta_b_rel":0.8016460905,"loss_ref":0.45,"loss_cand":0.0892592593,"train_minutes":30.8002272693},{"Dataset":"incor","Train_Regime":"100pct","Model":"concat","Stopping":"full","Technique":"incor_concat_full","Group":"incor_concat_full_CLAHE_Norm_min_max_Aug_rotate_100pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_100pct","Runs":15,"accuracy":0.8644444444,"b_ref":0.55,"b_candidate":0.9135185185,"delta_b_rel":0.80781893,"loss_ref":0.45,"loss_cand":0.0864814815,"train_minutes":46.2916897864},{"Dataset":"incor","Train_Regime":"100pct","Model":"concat","Stopping":"full","Technique":"incor_concat_full","Group":"incor_concat_full_CLAHE_Norm_min_max_Aug_rotate_2x","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_2x","Runs":15,"accuracy":0.877037037,"b_ref":0.55,"b_candidate":0.9177777778,"delta_b_rel":0.8172839506,"loss_ref":0.45,"loss_cand":0.0822222222,"train_minutes":71.1104895202},{"Dataset":"incor","Train_Regime":"100pct","Model":"dual","Stopping":"full","Technique":"incor_dual_full","Group":"incor_dual_full_CLAHE_Norm_min_max_Aug_rotate_2x","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_2x","Runs":15,"accuracy":0.8718518519,"b_ref":0.55,"b_candidate":0.9177777778,"delta_b_rel":0.8172839506,"loss_ref":0.45,"loss_cand":0.0822222222,"train_minutes":72.6389552855},{"Dataset":"incor","Train_Regime":"100pct","Model":"dual","Stopping":"full","Technique":"incor_dual_full","Group":"incor_dual_full_CLAHE_Norm_min_max_Aug_rotate_50pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_50pct","Runs":15,"accuracy":0.8659259259,"b_ref":0.55,"b_candidate":0.9077777778,"delta_b_rel":0.7950617284,"loss_ref":0.45,"loss_cand":0.0922222222,"train_minutes":37.4778907643},{"Dataset":"incor","Train_Regime":"100pct","Model":"concat","Stopping":"full","Technique":"incor_concat_full","Group":"incor_concat_full_Aug_rotate_100pct","Preprocessing":"Aug_rotate_100pct","Runs":15,"accuracy":0.8585185185,"b_ref":0.55,"b_candidate":0.9094444444,"delta_b_rel":0.7987654321,"loss_ref":0.45,"loss_cand":0.0905555556,"train_minutes":47.910048439},{"Dataset":"incor","Train_Regime":"100pct","Model":"concat","Stopping":"full","Technique":"incor_concat_full","Group":"incor_concat_full_CLAHE_Norm_min_max_Aug_rotate_50pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_50pct","Runs":15,"accuracy":0.8644444444,"b_ref":0.55,"b_candidate":0.9062962963,"delta_b_rel":0.7917695473,"loss_ref":0.45,"loss_cand":0.0937037037,"train_minutes":34.927973498},{"Dataset":"incor","Train_Regime":"100pct","Model":"early_channel","Stopping":"full","Technique":"incor_early_channel_full","Group":"incor_early_channel_full_Aug_rotate_100pct","Preprocessing":"Aug_rotate_100pct","Runs":15,"accuracy":0.8533333333,"b_ref":0.55,"b_candidate":0.9031481481,"delta_b_rel":0.7847736626,"loss_ref":0.45,"loss_cand":0.0968518519,"train_minutes":27.8547609997},{"Dataset":"incor","Train_Regime":"100pct","Model":"dual","Stopping":"full","Technique":"incor_dual_full","Group":"incor_dual_full_Aug_rotate_100pct","Preprocessing":"Aug_rotate_100pct","Runs":15,"accuracy":0.86,"b_ref":0.55,"b_candidate":0.9064814815,"delta_b_rel":0.79218107,"loss_ref":0.45,"loss_cand":0.0935185185,"train_minutes":50.1631829055},{"Dataset":"incor","Train_Regime":"100pct","Model":"early_channel","Stopping":"full","Technique":"incor_early_channel_full","Group":"incor_early_channel_full_Aug_rotate_50pct","Preprocessing":"Aug_rotate_50pct","Runs":15,"accuracy":0.8488888889,"b_ref":0.55,"b_candidate":0.9003703704,"delta_b_rel":0.778600823,"loss_ref":0.45,"loss_cand":0.0996296296,"train_minutes":21.0865643181},{"Dataset":"incor","Train_Regime":"100pct","Model":"dual","Stopping":"early_stop","Technique":"incor_dual_earlyStop","Group":"incor_dual_earlyStop_CLAHE","Preprocessing":"CLAHE","Runs":15,"accuracy":0.8518518519,"b_ref":0.55,"b_candidate":0.8975925926,"delta_b_rel":0.7724279835,"loss_ref":0.45,"loss_cand":0.1024074074,"train_minutes":12.7832022259},{"Dataset":"incor","Train_Regime":"100pct","Model":"dual","Stopping":"full","Technique":"incor_dual_full","Group":"incor_dual_full_Norm_min_max","Preprocessing":"Norm_min_max","Runs":15,"accuracy":0.8548148148,"b_ref":0.55,"b_candidate":0.8964814815,"delta_b_rel":0.7699588477,"loss_ref":0.45,"loss_cand":0.1035185185,"train_minutes":25.9104131137},{"Dataset":"incor","Train_Regime":"100pct","Model":"concat","Stopping":"full","Technique":"incor_concat_full","Group":"incor_concat_full_Aug_rotate_50pct","Preprocessing":"Aug_rotate_50pct","Runs":15,"accuracy":0.8422222222,"b_ref":0.55,"b_candidate":0.8977777778,"delta_b_rel":0.7728395062,"loss_ref":0.45,"loss_cand":0.1022222222,"train_minutes":36.4709123977},{"Dataset":"incor","Train_Regime":"100pct","Model":"dual","Stopping":"early_stop","Technique":"incor_dual_earlyStop","Group":"incor_dual_earlyStop_Norm_min_max","Preprocessing":"Norm_min_max","Runs":15,"accuracy":0.8474074074,"b_ref":0.55,"b_candidate":0.8937037037,"delta_b_rel":0.7637860082,"loss_ref":0.45,"loss_cand":0.1062962963,"train_minutes":14.0284380968},{"Dataset":"incor","Train_Regime":"100pct","Model":"concat","Stopping":"full","Technique":"incor_concat_full","Group":"incor_concat_full_ROI","Preprocessing":"ROI","Runs":15,"accuracy":0.8422222222,"b_ref":0.55,"b_candidate":0.8940740741,"delta_b_rel":0.7646090535,"loss_ref":0.45,"loss_cand":0.1059259259,"train_minutes":24.2369603144},{"Dataset":"incor","Train_Regime":"100pct","Model":"dual","Stopping":"full","Technique":"incor_dual_full","Group":"incor_dual_full_Aug_rotate_50pct","Preprocessing":"Aug_rotate_50pct","Runs":15,"accuracy":0.8414814815,"b_ref":0.55,"b_candidate":0.8953703704,"delta_b_rel":0.7674897119,"loss_ref":0.45,"loss_cand":0.1046296296,"train_minutes":38.2961072813},{"Dataset":"incor","Train_Regime":"100pct","Model":"early_channel","Stopping":"full","Technique":"incor_early_channel_full","Group":"incor_early_channel_full_CLAHE","Preprocessing":"CLAHE","Runs":15,"accuracy":0.8355555556,"b_ref":0.55,"b_candidate":0.8907407407,"delta_b_rel":0.7572016461,"loss_ref":0.45,"loss_cand":0.1092592593,"train_minutes":13.8981962207},{"Dataset":"incor","Train_Regime":"100pct","Model":"early_channel","Stopping":"early_stop","Technique":"incor_early_channel_earlyStop","Group":"incor_early_channel_earlyStop_Norm_min_max","Preprocessing":"Norm_min_max","Runs":15,"accuracy":0.8162962963,"b_ref":0.55,"b_candidate":0.8742592593,"delta_b_rel":0.7205761317,"loss_ref":0.45,"loss_cand":0.1257407407,"train_minutes":5.1837875247},{"Dataset":"incor","Train_Regime":"100pct","Model":"concat","Stopping":"full","Technique":"incor_concat_full","Group":"incor_concat_full_CLAHE","Preprocessing":"CLAHE","Runs":15,"accuracy":0.8414814815,"b_ref":0.55,"b_candidate":0.8905555556,"delta_b_rel":0.7567901235,"loss_ref":0.45,"loss_cand":0.1094444444,"train_minutes":24.1312441489},{"Dataset":"incor","Train_Regime":"100pct","Model":"dual","Stopping":"early_stop","Technique":"incor_dual_earlyStop","Group":"incor_dual_earlyStop_Baseline_Raw","Preprocessing":"Baseline_Raw","Runs":15,"accuracy":0.8281481481,"b_ref":0.55,"b_candidate":0.8881481481,"delta_b_rel":0.7514403292,"loss_ref":0.45,"loss_cand":0.1118518519,"train_minutes":11.771843075},{"Dataset":"incor","Train_Regime":"100pct","Model":"early_channel","Stopping":"early_stop","Technique":"incor_early_channel_earlyStop","Group":"incor_early_channel_earlyStop_CLAHE_Norm_min_max_Aug_rotate_100pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_100pct","Runs":15,"accuracy":0.8348148148,"b_ref":0.55,"b_candidate":0.8883333333,"delta_b_rel":0.7518518519,"loss_ref":0.45,"loss_cand":0.1116666667,"train_minutes":12.9943560547},{"Dataset":"incor","Train_Regime":"100pct","Model":"concat","Stopping":"early_stop","Technique":"incor_concat_earlyStop","Group":"incor_concat_earlyStop_CLAHE_Norm_min_max_Aug_rotate_50pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_50pct","Runs":15,"accuracy":0.8385185185,"b_ref":0.55,"b_candidate":0.8866666667,"delta_b_rel":0.7481481481,"loss_ref":0.45,"loss_cand":0.1133333333,"train_minutes":16.9365022712},{"Dataset":"incor","Train_Regime":"100pct","Model":"concat","Stopping":"full","Technique":"incor_concat_full","Group":"incor_concat_full_Baseline_Raw","Preprocessing":"Baseline_Raw","Runs":15,"accuracy":0.8333333333,"b_ref":0.55,"b_candidate":0.887962963,"delta_b_rel":0.7510288066,"loss_ref":0.45,"loss_cand":0.112037037,"train_minutes":24.5434860616},{"Dataset":"incor","Train_Regime":"100pct","Model":"dual","Stopping":"early_stop","Technique":"incor_dual_earlyStop","Group":"incor_dual_earlyStop_CLAHE_Norm_min_max_Aug_rotate_50pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_50pct","Runs":15,"accuracy":0.8340740741,"b_ref":0.55,"b_candidate":0.885,"delta_b_rel":0.7444444444,"loss_ref":0.45,"loss_cand":0.115,"train_minutes":18.453152602},{"Dataset":"incor","Train_Regime":"100pct","Model":"dual","Stopping":"early_stop","Technique":"incor_dual_earlyStop","Group":"incor_dual_earlyStop_Aug_rotate_50pct","Preprocessing":"Aug_rotate_50pct","Runs":15,"accuracy":0.822962963,"b_ref":0.55,"b_candidate":0.8827777778,"delta_b_rel":0.7395061728,"loss_ref":0.45,"loss_cand":0.1172222222,"train_minutes":18.8319750166},{"Dataset":"incor","Train_Regime":"100pct","Model":"early_channel","Stopping":"early_stop","Technique":"incor_early_channel_earlyStop","Group":"incor_early_channel_earlyStop_CLAHE","Preprocessing":"CLAHE","Runs":15,"accuracy":0.8081481481,"b_ref":0.55,"b_candidate":0.8588888889,"delta_b_rel":0.6864197531,"loss_ref":0.45,"loss_cand":0.1411111111,"train_minutes":5.2246007742},{"Dataset":"incor","Train_Regime":"100pct","Model":"concat","Stopping":"full","Technique":"incor_concat_full","Group":"incor_concat_full_Norm_min_max","Preprocessing":"Norm_min_max","Runs":15,"accuracy":0.8362962963,"b_ref":0.55,"b_candidate":0.8831481481,"delta_b_rel":0.7403292181,"loss_ref":0.45,"loss_cand":0.1168518519,"train_minutes":24.5668649644},{"Dataset":"incor","Train_Regime":"100pct","Model":"concat","Stopping":"early_stop","Technique":"incor_concat_earlyStop","Group":"incor_concat_earlyStop_Aug_rotate_50pct","Preprocessing":"Aug_rotate_50pct","Runs":15,"accuracy":0.8222222222,"b_ref":0.55,"b_candidate":0.8809259259,"delta_b_rel":0.7353909465,"loss_ref":0.45,"loss_cand":0.1190740741,"train_minutes":17.0220755156},{"Dataset":"incor","Train_Regime":"100pct","Model":"dual","Stopping":"full","Technique":"incor_dual_full","Group":"incor_dual_full_ROI","Preprocessing":"ROI","Runs":15,"accuracy":0.8214814815,"b_ref":0.55,"b_candidate":0.8818518519,"delta_b_rel":0.7374485597,"loss_ref":0.45,"loss_cand":0.1181481481,"train_minutes":26.1661237364},{"Dataset":"incor","Train_Regime":"100pct","Model":"early_channel","Stopping":"early_stop","Technique":"incor_early_channel_earlyStop","Group":"incor_early_channel_earlyStop_ROI","Preprocessing":"ROI","Runs":15,"accuracy":0.7933333333,"b_ref":0.55,"b_candidate":0.8572222222,"delta_b_rel":0.6827160494,"loss_ref":0.45,"loss_cand":0.1427777778,"train_minutes":5.4506532152},{"Dataset":"incor","Train_Regime":"100pct","Model":"early_channel","Stopping":"full","Technique":"incor_early_channel_full","Group":"incor_early_channel_full_Norm_min_max","Preprocessing":"Norm_min_max","Runs":15,"accuracy":0.8251851852,"b_ref":0.55,"b_candidate":0.8787037037,"delta_b_rel":0.7304526749,"loss_ref":0.45,"loss_cand":0.1212962963,"train_minutes":14.354977},{"Dataset":"incor","Train_Regime":"100pct","Model":"dual","Stopping":"early_stop","Technique":"incor_dual_earlyStop","Group":"incor_dual_earlyStop_ROI","Preprocessing":"ROI","Runs":15,"accuracy":0.8133333333,"b_ref":0.55,"b_candidate":0.877037037,"delta_b_rel":0.7267489712,"loss_ref":0.45,"loss_cand":0.122962963,"train_minutes":11.2538453619},{"Dataset":"incor","Train_Regime":"100pct","Model":"early_channel","Stopping":"early_stop","Technique":"incor_early_channel_earlyStop","Group":"incor_early_channel_earlyStop_Baseline_Raw","Preprocessing":"Baseline_Raw","Runs":15,"accuracy":0.7681481481,"b_ref":0.55,"b_candidate":0.8435185185,"delta_b_rel":0.6522633745,"loss_ref":0.45,"loss_cand":0.1564814815,"train_minutes":5.1816395171},{"Dataset":"incor","Train_Regime":"100pct","Model":"early_channel","Stopping":"full","Technique":"incor_early_channel_full","Group":"incor_early_channel_full_ROI","Preprocessing":"ROI","Runs":15,"accuracy":0.8133333333,"b_ref":0.55,"b_candidate":0.8748148148,"delta_b_rel":0.7218106996,"loss_ref":0.45,"loss_cand":0.1251851852,"train_minutes":14.3505291533},{"Dataset":"incor","Train_Regime":"100pct","Model":"early_channel","Stopping":"full","Technique":"incor_early_channel_full","Group":"incor_early_channel_full_Baseline_Raw","Preprocessing":"Baseline_Raw","Runs":15,"accuracy":0.8081481481,"b_ref":0.55,"b_candidate":0.8712962963,"delta_b_rel":0.7139917695,"loss_ref":0.45,"loss_cand":0.1287037037,"train_minutes":14.3480548973},{"Dataset":"incor","Train_Regime":"100pct","Model":"early_channel","Stopping":"early_stop","Technique":"incor_early_channel_earlyStop","Group":"incor_early_channel_earlyStop_Aug_rotate_50pct","Preprocessing":"Aug_rotate_50pct","Runs":15,"accuracy":0.8125925926,"b_ref":0.55,"b_candidate":0.8696296296,"delta_b_rel":0.7102880658,"loss_ref":0.45,"loss_cand":0.1303703704,"train_minutes":11.149187851},{"Dataset":"incor","Train_Regime":"100pct","Model":"concat","Stopping":"early_stop","Technique":"incor_concat_earlyStop","Group":"incor_concat_earlyStop_CLAHE","Preprocessing":"CLAHE","Runs":15,"accuracy":0.8133333333,"b_ref":0.55,"b_candidate":0.8657407407,"delta_b_rel":0.7016460905,"loss_ref":0.45,"loss_cand":0.1342592593,"train_minutes":8.6087470757},{"Dataset":"incor","Train_Regime":"100pct","Model":"concat","Stopping":"early_stop","Technique":"incor_concat_earlyStop","Group":"incor_concat_earlyStop_CLAHE_Norm_min_max_Aug_rotate_100pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_100pct","Runs":15,"accuracy":0.8096296296,"b_ref":0.55,"b_candidate":0.8664814815,"delta_b_rel":0.7032921811,"loss_ref":0.45,"loss_cand":0.1335185185,"train_minutes":21.0117117604},{"Dataset":"incor","Train_Regime":"100pct","Model":"dual","Stopping":"full","Technique":"incor_dual_full","Group":"incor_dual_full_Baseline_Raw","Preprocessing":"Baseline_Raw","Runs":15,"accuracy":0.8,"b_ref":0.55,"b_candidate":0.8664814815,"delta_b_rel":0.7032921811,"loss_ref":0.45,"loss_cand":0.1335185185,"train_minutes":25.5716948051},{"Dataset":"incor","Train_Regime":"100pct","Model":"concat","Stopping":"early_stop","Technique":"incor_concat_earlyStop","Group":"incor_concat_earlyStop_Baseline_Raw","Preprocessing":"Baseline_Raw","Runs":15,"accuracy":0.7874074074,"b_ref":0.55,"b_candidate":0.8548148148,"delta_b_rel":0.6773662551,"loss_ref":0.45,"loss_cand":0.1451851852,"train_minutes":8.5965405801},{"Dataset":"incor","Train_Regime":"100pct","Model":"early_channel","Stopping":"early_stop","Technique":"incor_early_channel_earlyStop","Group":"incor_early_channel_earlyStop_Aug_rotate_100pct","Preprocessing":"Aug_rotate_100pct","Runs":15,"accuracy":0.7925925926,"b_ref":0.55,"b_candidate":0.8537037037,"delta_b_rel":0.6748971193,"loss_ref":0.45,"loss_cand":0.1462962963,"train_minutes":11.577014833},{"Dataset":"incor","Train_Regime":"100pct","Model":"concat","Stopping":"early_stop","Technique":"incor_concat_earlyStop","Group":"incor_concat_earlyStop_Aug_rotate_100pct","Preprocessing":"Aug_rotate_100pct","Runs":15,"accuracy":0.7896296296,"b_ref":0.55,"b_candidate":0.8490740741,"delta_b_rel":0.6646090535,"loss_ref":0.45,"loss_cand":0.1509259259,"train_minutes":20.7997843213},{"Dataset":"incor","Train_Regime":"100pct","Model":"concat","Stopping":"early_stop","Technique":"incor_concat_earlyStop","Group":"incor_concat_earlyStop_ROI","Preprocessing":"ROI","Runs":15,"accuracy":0.7585185185,"b_ref":0.55,"b_candidate":0.8390740741,"delta_b_rel":0.6423868313,"loss_ref":0.45,"loss_cand":0.1609259259,"train_minutes":8.8106032274},{"Dataset":"incor","Train_Regime":"100pct","Model":"concat","Stopping":"early_stop","Technique":"incor_concat_earlyStop","Group":"incor_concat_earlyStop_Norm_min_max","Preprocessing":"Norm_min_max","Runs":15,"accuracy":0.7637037037,"b_ref":0.55,"b_candidate":0.8355555556,"delta_b_rel":0.6345679012,"loss_ref":0.45,"loss_cand":0.1644444444,"train_minutes":8.5740150415},{"Dataset":"incor","Train_Regime":"50pct","Model":"dual","Stopping":"early_stop","Technique":"incor_dual_earlyStop_TrainData_50pct","Group":"incor_dual_earlyStop_CLAHE_Norm_min_max_Aug_rotate_100pct_TrainData_50pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_100pct","Runs":15,"accuracy":0.8281481481,"b_ref":0.55,"b_candidate":0.8775925926,"delta_b_rel":0.7279835391,"loss_ref":0.45,"loss_cand":0.1224074074,"train_minutes":13.7214206386},{"Dataset":"incor","Train_Regime":"50pct","Model":"concat","Stopping":"early_stop","Technique":"incor_concat_earlyStop_TrainData_50pct","Group":"incor_concat_earlyStop_Aug_rotate_100pct_TrainData_50pct","Preprocessing":"Aug_rotate_100pct","Runs":15,"accuracy":0.8037037037,"b_ref":0.55,"b_candidate":0.8707407407,"delta_b_rel":0.7127572016,"loss_ref":0.45,"loss_cand":0.1292592593,"train_minutes":12.8882683871},{"Dataset":"incor","Train_Regime":"50pct","Model":"dual","Stopping":"full","Technique":"incor_dual_full_TrainData_50pct","Group":"incor_dual_full_Baseline_Raw_TrainData_50pct","Preprocessing":"Baseline_Raw","Runs":15,"accuracy":0.8014814815,"b_ref":0.55,"b_candidate":0.8705555556,"delta_b_rel":0.712345679,"loss_ref":0.45,"loss_cand":0.1294444444,"train_minutes":16.0101107971},{"Dataset":"incor","Train_Regime":"50pct","Model":"dual","Stopping":"full","Technique":"incor_dual_full_TrainData_50pct","Group":"incor_dual_full_CLAHE_Norm_min_max_Aug_rotate_100pct_TrainData_50pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_100pct","Runs":13,"accuracy":0.8264957265,"b_ref":0.55,"b_candidate":0.8700854701,"delta_b_rel":0.7113010446,"loss_ref":0.45,"loss_cand":0.1299145299,"train_minutes":27.7497266644},{"Dataset":"incor","Train_Regime":"50pct","Model":"dual","Stopping":"full","Technique":"incor_dual_full_TrainData_50pct","Group":"incor_dual_full_Aug_rotate_50pct_TrainData_50pct","Preprocessing":"Aug_rotate_50pct","Runs":15,"accuracy":0.8007407407,"b_ref":0.55,"b_candidate":0.8668518519,"delta_b_rel":0.7041152263,"loss_ref":0.45,"loss_cand":0.1331481481,"train_minutes":22.1114079226},{"Dataset":"incor","Train_Regime":"50pct","Model":"dual","Stopping":"full","Technique":"incor_dual_full_TrainData_50pct","Group":"incor_dual_full_Aug_rotate_100pct_TrainData_50pct","Preprocessing":"Aug_rotate_100pct","Runs":15,"accuracy":0.8022222222,"b_ref":0.55,"b_candidate":0.867037037,"delta_b_rel":0.704526749,"loss_ref":0.45,"loss_cand":0.132962963,"train_minutes":28.6341580089},{"Dataset":"incor","Train_Regime":"50pct","Model":"concat","Stopping":"full","Technique":"incor_concat_full_TrainData_50pct","Group":"incor_concat_full_Aug_rotate_100pct_TrainData_50pct","Preprocessing":"Aug_rotate_100pct","Runs":15,"accuracy":0.8,"b_ref":0.55,"b_candidate":0.8659259259,"delta_b_rel":0.7020576132,"loss_ref":0.45,"loss_cand":0.1340740741,"train_minutes":24.3083869346},{"Dataset":"incor","Train_Regime":"50pct","Model":"concat","Stopping":"full","Technique":"incor_concat_full_TrainData_50pct","Group":"incor_concat_full_CLAHE_Norm_min_max_Aug_rotate_100pct_TrainData_50pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_100pct","Runs":15,"accuracy":0.7948148148,"b_ref":0.55,"b_candidate":0.8633333333,"delta_b_rel":0.6962962963,"loss_ref":0.45,"loss_cand":0.1366666667,"train_minutes":23.8965883178},{"Dataset":"incor","Train_Regime":"50pct","Model":"concat","Stopping":"early_stop","Technique":"incor_concat_earlyStop_TrainData_50pct","Group":"incor_concat_earlyStop_CLAHE_Norm_min_max_Aug_rotate_100pct_TrainData_50pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_100pct","Runs":15,"accuracy":0.7992592593,"b_ref":0.55,"b_candidate":0.8587037037,"delta_b_rel":0.6860082305,"loss_ref":0.45,"loss_cand":0.1412962963,"train_minutes":11.3919817334},{"Dataset":"incor","Train_Regime":"50pct","Model":"dual","Stopping":"full","Technique":"incor_dual_full_TrainData_50pct","Group":"incor_dual_full_CLAHE_TrainData_50pct","Preprocessing":"CLAHE","Runs":15,"accuracy":0.7918518519,"b_ref":0.55,"b_candidate":0.8538888889,"delta_b_rel":0.675308642,"loss_ref":0.45,"loss_cand":0.1461111111,"train_minutes":15.7326859967},{"Dataset":"incor","Train_Regime":"50pct","Model":"concat","Stopping":"full","Technique":"incor_concat_full_TrainData_50pct","Group":"incor_concat_full_ROI_TrainData_50pct","Preprocessing":"ROI","Runs":15,"accuracy":0.7896296296,"b_ref":0.55,"b_candidate":0.8527777778,"delta_b_rel":0.6728395062,"loss_ref":0.45,"loss_cand":0.1472222222,"train_minutes":12.5649118037},{"Dataset":"incor","Train_Regime":"50pct","Model":"concat","Stopping":"early_stop","Technique":"incor_concat_earlyStop_TrainData_50pct","Group":"incor_concat_earlyStop_Aug_rotate_50pct_TrainData_50pct","Preprocessing":"Aug_rotate_50pct","Runs":15,"accuracy":0.7866666667,"b_ref":0.55,"b_candidate":0.8488888889,"delta_b_rel":0.6641975309,"loss_ref":0.45,"loss_cand":0.1511111111,"train_minutes":9.4118647989},{"Dataset":"incor","Train_Regime":"50pct","Model":"dual","Stopping":"early_stop","Technique":"incor_dual_earlyStop_TrainData_50pct","Group":"incor_dual_earlyStop_Aug_rotate_100pct_TrainData_50pct","Preprocessing":"Aug_rotate_100pct","Runs":15,"accuracy":0.7740740741,"b_ref":0.55,"b_candidate":0.8501851852,"delta_b_rel":0.6670781893,"loss_ref":0.45,"loss_cand":0.1498148148,"train_minutes":16.2975806819},{"Dataset":"incor","Train_Regime":"50pct","Model":"dual","Stopping":"early_stop","Technique":"incor_dual_earlyStop_TrainData_50pct","Group":"incor_dual_earlyStop_CLAHE_TrainData_50pct","Preprocessing":"CLAHE","Runs":15,"accuracy":0.7740740741,"b_ref":0.55,"b_candidate":0.8446296296,"delta_b_rel":0.6547325103,"loss_ref":0.45,"loss_cand":0.1553703704,"train_minutes":6.1427058154},{"Dataset":"incor","Train_Regime":"50pct","Model":"concat","Stopping":"full","Technique":"incor_concat_full_TrainData_50pct","Group":"incor_concat_full_Aug_rotate_50pct_TrainData_50pct","Preprocessing":"Aug_rotate_50pct","Runs":15,"accuracy":0.782962963,"b_ref":0.55,"b_candidate":0.8481481481,"delta_b_rel":0.6625514403,"loss_ref":0.45,"loss_cand":0.1518518519,"train_minutes":18.4854993836},{"Dataset":"incor","Train_Regime":"50pct","Model":"concat","Stopping":"full","Technique":"incor_concat_full_TrainData_50pct","Group":"incor_concat_full_Baseline_Raw_TrainData_50pct","Preprocessing":"Baseline_Raw","Runs":15,"accuracy":0.7837037037,"b_ref":0.55,"b_candidate":0.8464814815,"delta_b_rel":0.6588477366,"loss_ref":0.45,"loss_cand":0.1535185185,"train_minutes":12.5706791261},{"Dataset":"incor","Train_Regime":"50pct","Model":"dual","Stopping":"early_stop","Technique":"incor_dual_earlyStop_TrainData_50pct","Group":"incor_dual_earlyStop_Baseline_Raw_TrainData_50pct","Preprocessing":"Baseline_Raw","Runs":15,"accuracy":0.7681481481,"b_ref":0.55,"b_candidate":0.8446296296,"delta_b_rel":0.6547325103,"loss_ref":0.45,"loss_cand":0.1553703704,"train_minutes":7.5544699611},{"Dataset":"incor","Train_Regime":"50pct","Model":"concat","Stopping":"early_stop","Technique":"incor_concat_earlyStop_TrainData_50pct","Group":"incor_concat_earlyStop_ROI_TrainData_50pct","Preprocessing":"ROI","Runs":15,"accuracy":0.7762962963,"b_ref":0.55,"b_candidate":0.8416666667,"delta_b_rel":0.6481481481,"loss_ref":0.45,"loss_cand":0.1583333333,"train_minutes":6.6844203557},{"Dataset":"incor","Train_Regime":"50pct","Model":"concat","Stopping":"early_stop","Technique":"incor_concat_earlyStop_TrainData_50pct","Group":"incor_concat_earlyStop_Norm_min_max_TrainData_50pct","Preprocessing":"Norm_min_max","Runs":15,"accuracy":0.7562962963,"b_ref":0.55,"b_candidate":0.8181481481,"delta_b_rel":0.5958847737,"loss_ref":0.45,"loss_cand":0.1818518519,"train_minutes":4.7194420014},{"Dataset":"incor","Train_Regime":"50pct","Model":"dual","Stopping":"early_stop","Technique":"incor_dual_earlyStop_TrainData_50pct","Group":"incor_dual_earlyStop_ROI_TrainData_50pct","Preprocessing":"ROI","Runs":15,"accuracy":0.7637037037,"b_ref":0.55,"b_candidate":0.8407407407,"delta_b_rel":0.646090535,"loss_ref":0.45,"loss_cand":0.1592592593,"train_minutes":6.7463190264},{"Dataset":"incor","Train_Regime":"50pct","Model":"concat","Stopping":"early_stop","Technique":"incor_concat_earlyStop_TrainData_50pct","Group":"incor_concat_earlyStop_Baseline_Raw_TrainData_50pct","Preprocessing":"Baseline_Raw","Runs":15,"accuracy":0.7614814815,"b_ref":0.55,"b_candidate":0.8292592593,"delta_b_rel":0.6205761317,"loss_ref":0.45,"loss_cand":0.1707407407,"train_minutes":5.9435300361},{"Dataset":"incor","Train_Regime":"50pct","Model":"dual","Stopping":"early_stop","Technique":"incor_dual_earlyStop_TrainData_50pct","Group":"incor_dual_earlyStop_CLAHE_Norm_min_max_Aug_rotate_50pct_TrainData_50pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_50pct","Runs":15,"accuracy":0.7814814815,"b_ref":0.55,"b_candidate":0.8353703704,"delta_b_rel":0.6341563786,"loss_ref":0.45,"loss_cand":0.1646296296,"train_minutes":9.4276796648},{"Dataset":"incor","Train_Regime":"50pct","Model":"concat","Stopping":"full","Technique":"incor_concat_full_TrainData_50pct","Group":"incor_concat_full_CLAHE_Norm_min_max_Aug_rotate_50pct_TrainData_50pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_50pct","Runs":15,"accuracy":0.7651851852,"b_ref":0.55,"b_candidate":0.8366666667,"delta_b_rel":0.637037037,"loss_ref":0.45,"loss_cand":0.1633333333,"train_minutes":17.9660245538},{"Dataset":"incor","Train_Regime":"50pct","Model":"concat","Stopping":"early_stop","Technique":"incor_concat_earlyStop_TrainData_50pct","Group":"incor_concat_earlyStop_CLAHE_TrainData_50pct","Preprocessing":"CLAHE","Runs":15,"accuracy":0.7562962963,"b_ref":0.55,"b_candidate":0.8172222222,"delta_b_rel":0.5938271605,"loss_ref":0.45,"loss_cand":0.1827777778,"train_minutes":5.8915225032},{"Dataset":"incor","Train_Regime":"50pct","Model":"dual","Stopping":"early_stop","Technique":"incor_dual_earlyStop_TrainData_50pct","Group":"incor_dual_earlyStop_Norm_min_max_TrainData_50pct","Preprocessing":"Norm_min_max","Runs":15,"accuracy":0.7577777778,"b_ref":0.55,"b_candidate":0.8233333333,"delta_b_rel":0.6074074074,"loss_ref":0.45,"loss_cand":0.1766666667,"train_minutes":6.2975422801},{"Dataset":"incor","Train_Regime":"50pct","Model":"dual","Stopping":"early_stop","Technique":"incor_dual_earlyStop_TrainData_50pct","Group":"incor_dual_earlyStop_Aug_rotate_50pct_TrainData_50pct","Preprocessing":"Aug_rotate_50pct","Runs":15,"accuracy":0.7592592593,"b_ref":0.55,"b_candidate":0.8305555556,"delta_b_rel":0.6234567901,"loss_ref":0.45,"loss_cand":0.1694444444,"train_minutes":10.6743957482},{"Dataset":"incor","Train_Regime":"50pct","Model":"concat","Stopping":"full","Technique":"incor_concat_full_TrainData_50pct","Group":"incor_concat_full_Norm_min_max_TrainData_50pct","Preprocessing":"Norm_min_max","Runs":15,"accuracy":0.7725925926,"b_ref":0.55,"b_candidate":0.8307407407,"delta_b_rel":0.6238683128,"loss_ref":0.45,"loss_cand":0.1692592593,"train_minutes":12.5780889739},{"Dataset":"incor","Train_Regime":"50pct","Model":"concat","Stopping":"early_stop","Technique":"incor_concat_earlyStop_TrainData_50pct","Group":"incor_concat_earlyStop_CLAHE_Norm_min_max_Aug_rotate_50pct_TrainData_50pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_50pct","Runs":15,"accuracy":0.762962963,"b_ref":0.55,"b_candidate":0.8288888889,"delta_b_rel":0.6197530864,"loss_ref":0.45,"loss_cand":0.1711111111,"train_minutes":8.4581155803},{"Dataset":"incor","Train_Regime":"50pct","Model":"concat","Stopping":"full","Technique":"incor_concat_full_TrainData_50pct","Group":"incor_concat_full_CLAHE_TrainData_50pct","Preprocessing":"CLAHE","Runs":15,"accuracy":0.7688888889,"b_ref":0.55,"b_candidate":0.8268518519,"delta_b_rel":0.6152263374,"loss_ref":0.45,"loss_cand":0.1731481481,"train_minutes":12.342770173},{"Dataset":"incor","Train_Regime":"30pct","Model":"concat","Stopping":"full","Technique":"incor_concat_full_TrainData_30pct","Group":"incor_concat_full_CLAHE_Norm_min_max_Aug_rotate_100pct_TrainData_30pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_100pct","Runs":15,"accuracy":0.7955555556,"b_ref":0.55,"b_candidate":0.8612962963,"delta_b_rel":0.6917695473,"loss_ref":0.45,"loss_cand":0.1387037037,"train_minutes":13.6774155058},{"Dataset":"incor","Train_Regime":"30pct","Model":"concat","Stopping":"early_stop","Technique":"incor_concat_earlyStop_TrainData_30pct","Group":"incor_concat_earlyStop_CLAHE_Norm_min_max_Aug_rotate_100pct_TrainData_30pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_100pct","Runs":15,"accuracy":0.7911111111,"b_ref":0.55,"b_candidate":0.8564814815,"delta_b_rel":0.6810699588,"loss_ref":0.45,"loss_cand":0.1435185185,"train_minutes":9.5112831638},{"Dataset":"incor","Train_Regime":"30pct","Model":"dual","Stopping":"full","Technique":"incor_dual_full_TrainData_30pct","Group":"incor_dual_full_CLAHE_Norm_min_max_Aug_rotate_100pct_TrainData_30pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_100pct","Runs":15,"accuracy":0.7762962963,"b_ref":0.55,"b_candidate":0.8511111111,"delta_b_rel":0.6691358025,"loss_ref":0.45,"loss_cand":0.1488888889,"train_minutes":17.0308593188},{"Dataset":"incor","Train_Regime":"30pct","Model":"early_channel","Stopping":"full","Technique":"incor_early_channel_full_TrainData_30pct","Group":"incor_early_channel_full_CLAHE_Norm_min_max_Aug_rotate_100pct_TrainData_30pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_100pct","Runs":15,"accuracy":0.7703703704,"b_ref":0.55,"b_candidate":0.8431481481,"delta_b_rel":0.6514403292,"loss_ref":0.45,"loss_cand":0.1568518519,"train_minutes":8.1267574247},{"Dataset":"incor","Train_Regime":"30pct","Model":"dual","Stopping":"early_stop","Technique":"incor_dual_earlyStop_TrainData_30pct","Group":"incor_dual_earlyStop_CLAHE_Norm_min_max_Aug_rotate_100pct_TrainData_30pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_100pct","Runs":15,"accuracy":0.7822222222,"b_ref":0.55,"b_candidate":0.8431481481,"delta_b_rel":0.6514403292,"loss_ref":0.45,"loss_cand":0.1568518519,"train_minutes":10.6031181804},{"Dataset":"incor","Train_Regime":"30pct","Model":"dual","Stopping":"early_stop","Technique":"incor_dual_earlyStop_TrainData_30pct","Group":"incor_dual_earlyStop_Aug_rotate_100pct_TrainData_30pct","Preprocessing":"Aug_rotate_100pct","Runs":15,"accuracy":0.76,"b_ref":0.55,"b_candidate":0.8394444444,"delta_b_rel":0.6432098765,"loss_ref":0.45,"loss_cand":0.1605555556,"train_minutes":12.8624252693},{"Dataset":"incor","Train_Regime":"30pct","Model":"concat","Stopping":"early_stop","Technique":"incor_concat_earlyStop_TrainData_30pct","Group":"incor_concat_earlyStop_CLAHE_TrainData_30pct","Preprocessing":"CLAHE","Runs":15,"accuracy":0.7503703704,"b_ref":0.55,"b_candidate":0.8274074074,"delta_b_rel":0.6164609053,"loss_ref":0.45,"loss_cand":0.1725925926,"train_minutes":3.6336935239},{"Dataset":"incor","Train_Regime":"30pct","Model":"concat","Stopping":"full","Technique":"incor_concat_full_TrainData_30pct","Group":"incor_concat_full_Aug_rotate_100pct_TrainData_30pct","Preprocessing":"Aug_rotate_100pct","Runs":15,"accuracy":0.7562962963,"b_ref":0.55,"b_candidate":0.837037037,"delta_b_rel":0.6378600823,"loss_ref":0.45,"loss_cand":0.162962963,"train_minutes":13.9965958341},{"Dataset":"incor","Train_Regime":"30pct","Model":"concat","Stopping":"early_stop","Technique":"incor_concat_earlyStop_TrainData_30pct","Group":"incor_concat_earlyStop_Aug_rotate_100pct_TrainData_30pct","Preprocessing":"Aug_rotate_100pct","Runs":15,"accuracy":0.7518518519,"b_ref":0.55,"b_candidate":0.8348148148,"delta_b_rel":0.6329218107,"loss_ref":0.45,"loss_cand":0.1651851852,"train_minutes":9.6173827492},{"Dataset":"incor","Train_Regime":"30pct","Model":"dual","Stopping":"full","Technique":"incor_dual_full_TrainData_30pct","Group":"incor_dual_full_CLAHE_Norm_min_max_Aug_rotate_50pct_TrainData_30pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_50pct","Runs":15,"accuracy":0.7592592593,"b_ref":0.55,"b_candidate":0.8353703704,"delta_b_rel":0.6341563786,"loss_ref":0.45,"loss_cand":0.1646296296,"train_minutes":13.9839535732},{"Dataset":"incor","Train_Regime":"30pct","Model":"early_channel","Stopping":"early_stop","Technique":"incor_early_channel_earlyStop_TrainData_30pct","Group":"incor_early_channel_earlyStop_CLAHE_TrainData_30pct","Preprocessing":"CLAHE","Runs":15,"accuracy":0.7051851852,"b_ref":0.55,"b_candidate":0.7927777778,"delta_b_rel":0.5395061728,"loss_ref":0.45,"loss_cand":0.2072222222,"train_minutes":1.9811474088},{"Dataset":"incor","Train_Regime":"30pct","Model":"dual","Stopping":"full","Technique":"incor_dual_full_TrainData_30pct","Group":"incor_dual_full_Aug_rotate_100pct_TrainData_30pct","Preprocessing":"Aug_rotate_100pct","Runs":15,"accuracy":0.7451851852,"b_ref":0.55,"b_candidate":0.832037037,"delta_b_rel":0.6267489712,"loss_ref":0.45,"loss_cand":0.167962963,"train_minutes":17.399238587},{"Dataset":"incor","Train_Regime":"30pct","Model":"concat","Stopping":"full","Technique":"incor_concat_full_TrainData_30pct","Group":"incor_concat_full_CLAHE_TrainData_30pct","Preprocessing":"CLAHE","Runs":15,"accuracy":0.7496296296,"b_ref":0.55,"b_candidate":0.8261111111,"delta_b_rel":0.6135802469,"loss_ref":0.45,"loss_cand":0.1738888889,"train_minutes":7.3153681233},{"Dataset":"incor","Train_Regime":"30pct","Model":"early_channel","Stopping":"early_stop","Technique":"incor_early_channel_earlyStop_TrainData_30pct","Group":"incor_early_channel_earlyStop_Aug_rotate_100pct_TrainData_30pct","Preprocessing":"Aug_rotate_100pct","Runs":15,"accuracy":0.7362962963,"b_ref":0.55,"b_candidate":0.8231481481,"delta_b_rel":0.6069958848,"loss_ref":0.45,"loss_cand":0.1768518519,"train_minutes":5.6422971121},{"Dataset":"incor","Train_Regime":"30pct","Model":"dual","Stopping":"full","Technique":"incor_dual_full_TrainData_30pct","Group":"incor_dual_full_Aug_rotate_50pct_TrainData_30pct","Preprocessing":"Aug_rotate_50pct","Runs":15,"accuracy":0.7377777778,"b_ref":0.55,"b_candidate":0.8266666667,"delta_b_rel":0.6148148148,"loss_ref":0.45,"loss_cand":0.1733333333,"train_minutes":14.0739766341},{"Dataset":"incor","Train_Regime":"30pct","Model":"early_channel","Stopping":"full","Technique":"incor_early_channel_full_TrainData_30pct","Group":"incor_early_channel_full_Aug_rotate_100pct_TrainData_30pct","Preprocessing":"Aug_rotate_100pct","Runs":15,"accuracy":0.7392592593,"b_ref":0.55,"b_candidate":0.8240740741,"delta_b_rel":0.6090534979,"loss_ref":0.45,"loss_cand":0.1759259259,"train_minutes":8.4153727523},{"Dataset":"incor","Train_Regime":"30pct","Model":"dual","Stopping":"full","Technique":"incor_dual_full_TrainData_30pct","Group":"incor_dual_full_Baseline_Raw_TrainData_30pct","Preprocessing":"Baseline_Raw","Runs":15,"accuracy":0.7296296296,"b_ref":0.55,"b_candidate":0.8225925926,"delta_b_rel":0.6057613169,"loss_ref":0.45,"loss_cand":0.1774074074,"train_minutes":10.5564979317},{"Dataset":"incor","Train_Regime":"30pct","Model":"early_channel","Stopping":"early_stop","Technique":"incor_early_channel_earlyStop_TrainData_30pct","Group":"incor_early_channel_earlyStop_ROI_TrainData_30pct","Preprocessing":"ROI","Runs":15,"accuracy":0.6518518519,"b_ref":0.55,"b_candidate":0.7751851852,"delta_b_rel":0.5004115226,"loss_ref":0.45,"loss_cand":0.2248148148,"train_minutes":1.9489750414},{"Dataset":"incor","Train_Regime":"30pct","Model":"early_channel","Stopping":"early_stop","Technique":"incor_early_channel_earlyStop_TrainData_30pct","Group":"incor_early_channel_earlyStop_Baseline_Raw_TrainData_30pct","Preprocessing":"Baseline_Raw","Runs":15,"accuracy":0.6511111111,"b_ref":0.55,"b_candidate":0.7724074074,"delta_b_rel":0.4942386831,"loss_ref":0.45,"loss_cand":0.2275925926,"train_minutes":1.9516732052},{"Dataset":"incor","Train_Regime":"30pct","Model":"early_channel","Stopping":"early_stop","Technique":"incor_early_channel_earlyStop_TrainData_30pct","Group":"incor_early_channel_earlyStop_CLAHE_Norm_min_max_Aug_rotate_100pct_TrainData_30pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_100pct","Runs":15,"accuracy":0.7355555556,"b_ref":0.55,"b_candidate":0.8138888889,"delta_b_rel":0.5864197531,"loss_ref":0.45,"loss_cand":0.1861111111,"train_minutes":4.3774033782},{"Dataset":"incor","Train_Regime":"30pct","Model":"dual","Stopping":"full","Technique":"incor_dual_full_TrainData_30pct","Group":"incor_dual_full_ROI_TrainData_30pct","Preprocessing":"ROI","Runs":15,"accuracy":0.7281481481,"b_ref":0.55,"b_candidate":0.8192592593,"delta_b_rel":0.5983539095,"loss_ref":0.45,"loss_cand":0.1807407407,"train_minutes":10.7410383672},{"Dataset":"incor","Train_Regime":"30pct","Model":"concat","Stopping":"full","Technique":"incor_concat_full_TrainData_30pct","Group":"incor_concat_full_Norm_min_max_TrainData_30pct","Preprocessing":"Norm_min_max","Runs":15,"accuracy":0.7348148148,"b_ref":0.55,"b_candidate":0.817962963,"delta_b_rel":0.595473251,"loss_ref":0.45,"loss_cand":0.182037037,"train_minutes":7.4589306294},{"Dataset":"incor","Train_Regime":"30pct","Model":"concat","Stopping":"early_stop","Technique":"incor_concat_earlyStop_TrainData_30pct","Group":"incor_concat_earlyStop_Baseline_Raw_TrainData_30pct","Preprocessing":"Baseline_Raw","Runs":15,"accuracy":0.6785185185,"b_ref":0.55,"b_candidate":0.7890740741,"delta_b_rel":0.5312757202,"loss_ref":0.45,"loss_cand":0.2109259259,"train_minutes":2.9661733068},{"Dataset":"incor","Train_Regime":"30pct","Model":"dual","Stopping":"early_stop","Technique":"incor_dual_earlyStop_TrainData_30pct","Group":"incor_dual_earlyStop_CLAHE_TrainData_30pct","Preprocessing":"CLAHE","Runs":15,"accuracy":0.7303703704,"b_ref":0.55,"b_candidate":0.8155555556,"delta_b_rel":0.5901234568,"loss_ref":0.45,"loss_cand":0.1844444444,"train_minutes":5.1692816236},{"Dataset":"incor","Train_Regime":"30pct","Model":"early_channel","Stopping":"early_stop","Technique":"incor_early_channel_earlyStop_TrainData_30pct","Group":"incor_early_channel_earlyStop_CLAHE_Norm_min_max_Aug_rotate_50pct_TrainData_30pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_50pct","Runs":15,"accuracy":0.7162962963,"b_ref":0.55,"b_candidate":0.7942592593,"delta_b_rel":0.5427983539,"loss_ref":0.45,"loss_cand":0.2057407407,"train_minutes":3.295372866},{"Dataset":"incor","Train_Regime":"30pct","Model":"concat","Stopping":"early_stop","Technique":"incor_concat_earlyStop_TrainData_30pct","Group":"incor_concat_earlyStop_Norm_min_max_TrainData_30pct","Preprocessing":"Norm_min_max","Runs":15,"accuracy":0.677037037,"b_ref":0.55,"b_candidate":0.7855555556,"delta_b_rel":0.5234567901,"loss_ref":0.45,"loss_cand":0.2144444444,"train_minutes":2.9873723846},{"Dataset":"incor","Train_Regime":"30pct","Model":"early_channel","Stopping":"early_stop","Technique":"incor_early_channel_earlyStop_TrainData_30pct","Group":"incor_early_channel_earlyStop_Aug_rotate_50pct_TrainData_30pct","Preprocessing":"Aug_rotate_50pct","Runs":15,"accuracy":0.6859259259,"b_ref":0.55,"b_candidate":0.7872222222,"delta_b_rel":0.5271604938,"loss_ref":0.45,"loss_cand":0.2127777778,"train_minutes":3.2721959885},{"Dataset":"incor","Train_Regime":"30pct","Model":"concat","Stopping":"early_stop","Technique":"incor_concat_earlyStop_TrainData_30pct","Group":"incor_concat_earlyStop_CLAHE_Norm_min_max_Aug_rotate_50pct_TrainData_30pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_50pct","Runs":15,"accuracy":0.7318518519,"b_ref":0.55,"b_candidate":0.8105555556,"delta_b_rel":0.5790123457,"loss_ref":0.45,"loss_cand":0.1894444444,"train_minutes":5.0398480802},{"Dataset":"incor","Train_Regime":"30pct","Model":"dual","Stopping":"full","Technique":"incor_dual_full_TrainData_30pct","Group":"incor_dual_full_CLAHE_TrainData_30pct","Preprocessing":"CLAHE","Runs":15,"accuracy":0.7237037037,"b_ref":0.55,"b_candidate":0.8135185185,"delta_b_rel":0.5855967078,"loss_ref":0.45,"loss_cand":0.1864814815,"train_minutes":10.6235106193},{"Dataset":"incor","Train_Regime":"30pct","Model":"concat","Stopping":"full","Technique":"incor_concat_full_TrainData_30pct","Group":"incor_concat_full_CLAHE_Norm_min_max_Aug_rotate_50pct_TrainData_30pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_50pct","Runs":15,"accuracy":0.7348148148,"b_ref":0.55,"b_candidate":0.8122222222,"delta_b_rel":0.5827160494,"loss_ref":0.45,"loss_cand":0.1877777778,"train_minutes":10.4519551245},{"Dataset":"incor","Train_Regime":"30pct","Model":"concat","Stopping":"full","Technique":"incor_concat_full_TrainData_30pct","Group":"incor_concat_full_Aug_rotate_50pct_TrainData_30pct","Preprocessing":"Aug_rotate_50pct","Runs":15,"accuracy":0.7155555556,"b_ref":0.55,"b_candidate":0.8122222222,"delta_b_rel":0.5827160494,"loss_ref":0.45,"loss_cand":0.1877777778,"train_minutes":10.5948330654},{"Dataset":"incor","Train_Regime":"30pct","Model":"early_channel","Stopping":"full","Technique":"incor_early_channel_full_TrainData_30pct","Group":"incor_early_channel_full_CLAHE_Norm_min_max_Aug_rotate_50pct_TrainData_30pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_50pct","Runs":15,"accuracy":0.7362962963,"b_ref":0.55,"b_candidate":0.8098148148,"delta_b_rel":0.5773662551,"loss_ref":0.45,"loss_cand":0.1901851852,"train_minutes":6.0799332139},{"Dataset":"incor","Train_Regime":"30pct","Model":"early_channel","Stopping":"full","Technique":"incor_early_channel_full_TrainData_30pct","Group":"incor_early_channel_full_Aug_rotate_50pct_TrainData_30pct","Preprocessing":"Aug_rotate_50pct","Runs":15,"accuracy":0.7125925926,"b_ref":0.55,"b_candidate":0.81,"delta_b_rel":0.5777777778,"loss_ref":0.45,"loss_cand":0.19,"train_minutes":6.4704254039},{"Dataset":"incor","Train_Regime":"30pct","Model":"concat","Stopping":"early_stop","Technique":"incor_concat_earlyStop_TrainData_30pct","Group":"incor_concat_earlyStop_ROI_TrainData_30pct","Preprocessing":"ROI","Runs":15,"accuracy":0.6414814815,"b_ref":0.55,"b_candidate":0.7725925926,"delta_b_rel":0.4946502058,"loss_ref":0.45,"loss_cand":0.2274074074,"train_minutes":2.9591310517},{"Dataset":"incor","Train_Regime":"30pct","Model":"early_channel","Stopping":"full","Technique":"incor_early_channel_full_TrainData_30pct","Group":"incor_early_channel_full_CLAHE_TrainData_30pct","Preprocessing":"CLAHE","Runs":15,"accuracy":0.7088888889,"b_ref":0.55,"b_candidate":0.7953703704,"delta_b_rel":0.5452674897,"loss_ref":0.45,"loss_cand":0.2046296296,"train_minutes":4.4846410794},{"Dataset":"incor","Train_Regime":"30pct","Model":"dual","Stopping":"early_stop","Technique":"incor_dual_earlyStop_TrainData_30pct","Group":"incor_dual_earlyStop_Aug_rotate_50pct_TrainData_30pct","Preprocessing":"Aug_rotate_50pct","Runs":15,"accuracy":0.7051851852,"b_ref":0.55,"b_candidate":0.8040740741,"delta_b_rel":0.5646090535,"loss_ref":0.45,"loss_cand":0.1959259259,"train_minutes":7.2396844154},{"Dataset":"incor","Train_Regime":"30pct","Model":"concat","Stopping":"early_stop","Technique":"incor_concat_earlyStop_TrainData_30pct","Group":"incor_concat_earlyStop_Aug_rotate_50pct_TrainData_30pct","Preprocessing":"Aug_rotate_50pct","Runs":15,"accuracy":0.6933333333,"b_ref":0.55,"b_candidate":0.7933333333,"delta_b_rel":0.5407407407,"loss_ref":0.45,"loss_cand":0.2066666667,"train_minutes":5.1439256016},{"Dataset":"incor","Train_Regime":"30pct","Model":"dual","Stopping":"early_stop","Technique":"incor_dual_earlyStop_TrainData_30pct","Group":"incor_dual_earlyStop_Baseline_Raw_TrainData_30pct","Preprocessing":"Baseline_Raw","Runs":15,"accuracy":0.6711111111,"b_ref":0.55,"b_candidate":0.7864814815,"delta_b_rel":0.5255144033,"loss_ref":0.45,"loss_cand":0.2135185185,"train_minutes":4.7945691103},{"Dataset":"incor","Train_Regime":"30pct","Model":"dual","Stopping":"early_stop","Technique":"incor_dual_earlyStop_TrainData_30pct","Group":"incor_dual_earlyStop_ROI_TrainData_30pct","Preprocessing":"ROI","Runs":15,"accuracy":0.6755555556,"b_ref":0.55,"b_candidate":0.7916666667,"delta_b_rel":0.537037037,"loss_ref":0.45,"loss_cand":0.2083333333,"train_minutes":5.2495474781},{"Dataset":"incor","Train_Regime":"30pct","Model":"concat","Stopping":"full","Technique":"incor_concat_full_TrainData_30pct","Group":"incor_concat_full_Baseline_Raw_TrainData_30pct","Preprocessing":"Baseline_Raw","Runs":15,"accuracy":0.6911111111,"b_ref":0.55,"b_candidate":0.7946296296,"delta_b_rel":0.5436213992,"loss_ref":0.45,"loss_cand":0.2053703704,"train_minutes":7.4486469097},{"Dataset":"incor","Train_Regime":"30pct","Model":"early_channel","Stopping":"full","Technique":"incor_early_channel_full_TrainData_30pct","Group":"incor_early_channel_full_Baseline_Raw_TrainData_30pct","Preprocessing":"Baseline_Raw","Runs":15,"accuracy":0.6511111111,"b_ref":0.55,"b_candidate":0.7731481481,"delta_b_rel":0.4958847737,"loss_ref":0.45,"loss_cand":0.2268518519,"train_minutes":4.6284490662},{"Dataset":"incor","Train_Regime":"30pct","Model":"early_channel","Stopping":"full","Technique":"incor_early_channel_full_TrainData_30pct","Group":"incor_early_channel_full_ROI_TrainData_30pct","Preprocessing":"ROI","Runs":15,"accuracy":0.642962963,"b_ref":0.55,"b_candidate":0.767037037,"delta_b_rel":0.4823045267,"loss_ref":0.45,"loss_cand":0.232962963,"train_minutes":4.6211860749},{"Dataset":"incor","Train_Regime":"30pct","Model":"early_channel","Stopping":"early_stop","Technique":"incor_early_channel_earlyStop_TrainData_30pct","Group":"incor_early_channel_earlyStop_Norm_min_max_TrainData_30pct","Preprocessing":"Norm_min_max","Runs":15,"accuracy":0.54,"b_ref":0.55,"b_candidate":0.702962963,"delta_b_rel":0.3399176955,"loss_ref":0.45,"loss_cand":0.297037037,"train_minutes":1.935789002},{"Dataset":"incor","Train_Regime":"30pct","Model":"dual","Stopping":"full","Technique":"incor_dual_full_TrainData_30pct","Group":"incor_dual_full_Norm_min_max_TrainData_30pct","Preprocessing":"Norm_min_max","Runs":15,"accuracy":0.7096296296,"b_ref":0.55,"b_candidate":0.7862962963,"delta_b_rel":0.5251028807,"loss_ref":0.45,"loss_cand":0.2137037037,"train_minutes":10.5573645796},{"Dataset":"incor","Train_Regime":"30pct","Model":"dual","Stopping":"early_stop","Technique":"incor_dual_earlyStop_TrainData_30pct","Group":"incor_dual_earlyStop_Norm_min_max_TrainData_30pct","Preprocessing":"Norm_min_max","Runs":15,"accuracy":0.602962963,"b_ref":0.55,"b_candidate":0.7448148148,"delta_b_rel":0.4329218107,"loss_ref":0.45,"loss_cand":0.2551851852,"train_minutes":4.2958406244},{"Dataset":"incor","Train_Regime":"30pct","Model":"dual","Stopping":"early_stop","Technique":"incor_dual_earlyStop_TrainData_30pct","Group":"incor_dual_earlyStop_CLAHE_Norm_min_max_Aug_rotate_50pct_TrainData_30pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_50pct","Runs":15,"accuracy":0.6940740741,"b_ref":0.55,"b_candidate":0.772037037,"delta_b_rel":0.4934156379,"loss_ref":0.45,"loss_cand":0.227962963,"train_minutes":6.7141949566},{"Dataset":"incor","Train_Regime":"30pct","Model":"early_channel","Stopping":"full","Technique":"incor_early_channel_full_TrainData_30pct","Group":"incor_early_channel_full_Norm_min_max_TrainData_30pct","Preprocessing":"Norm_min_max","Runs":15,"accuracy":0.5533333333,"b_ref":0.55,"b_candidate":0.7151851852,"delta_b_rel":0.3670781893,"loss_ref":0.45,"loss_cand":0.2848148148,"train_minutes":4.6252167673},{"Dataset":"incor","Train_Regime":"30pct","Model":"concat","Stopping":"full","Technique":"incor_concat_full_TrainData_30pct","Group":"incor_concat_full_ROI_TrainData_30pct","Preprocessing":"ROI","Runs":15,"accuracy":0.6392592593,"b_ref":0.55,"b_candidate":0.7666666667,"delta_b_rel":0.4814814815,"loss_ref":0.45,"loss_cand":0.2333333333,"train_minutes":7.4427290177},{"Dataset":"incor","Train_Regime":"20pct","Model":"early_channel","Stopping":"early_stop","Technique":"incor_early_channel_earlyStop_TrainData_20pct","Group":"incor_early_channel_earlyStop_Aug_rotate_50pct_TrainData_20pct","Preprocessing":"Aug_rotate_50pct","Runs":15,"accuracy":0.6562962963,"b_ref":0.55,"b_candidate":0.767037037,"delta_b_rel":0.4823045267,"loss_ref":0.45,"loss_cand":0.232962963,"train_minutes":2.5491715829},{"Dataset":"incor","Train_Regime":"20pct","Model":"dual","Stopping":"full","Technique":"incor_dual_full_TrainData_20pct","Group":"incor_dual_full_Norm_min_max_TrainData_20pct","Preprocessing":"Norm_min_max","Runs":15,"accuracy":0.7133333333,"b_ref":0.55,"b_candidate":0.7911111111,"delta_b_rel":0.5358024691,"loss_ref":0.45,"loss_cand":0.2088888889,"train_minutes":8.7926513314},{"Dataset":"incor","Train_Regime":"20pct","Model":"early_channel","Stopping":"early_stop","Technique":"incor_early_channel_earlyStop_TrainData_20pct","Group":"incor_early_channel_earlyStop_Baseline_Raw_TrainData_20pct","Preprocessing":"Baseline_Raw","Runs":15,"accuracy":0.5859259259,"b_ref":0.55,"b_candidate":0.7338888889,"delta_b_rel":0.4086419753,"loss_ref":0.45,"loss_cand":0.2661111111,"train_minutes":1.6724227587},{"Dataset":"incor","Train_Regime":"20pct","Model":"concat","Stopping":"full","Technique":"incor_concat_full_TrainData_20pct","Group":"incor_concat_full_CLAHE_Norm_min_max_Aug_rotate_100pct_TrainData_20pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_100pct","Runs":15,"accuracy":0.6955555556,"b_ref":0.55,"b_candidate":0.7803703704,"delta_b_rel":0.5119341564,"loss_ref":0.45,"loss_cand":0.2196296296,"train_minutes":10.2395251383},{"Dataset":"incor","Train_Regime":"20pct","Model":"concat","Stopping":"early_stop","Technique":"incor_concat_earlyStop_TrainData_20pct","Group":"incor_concat_earlyStop_Baseline_Raw_TrainData_20pct","Preprocessing":"Baseline_Raw","Runs":15,"accuracy":0.5881481481,"b_ref":0.55,"b_candidate":0.7298148148,"delta_b_rel":0.3995884774,"loss_ref":0.45,"loss_cand":0.2701851852,"train_minutes":2.4597858922},{"Dataset":"incor","Train_Regime":"20pct","Model":"early_channel","Stopping":"early_stop","Technique":"incor_early_channel_earlyStop_TrainData_20pct","Group":"incor_early_channel_earlyStop_CLAHE_Norm_min_max_Aug_rotate_50pct_TrainData_20pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_50pct","Runs":15,"accuracy":0.6355555556,"b_ref":0.55,"b_candidate":0.7305555556,"delta_b_rel":0.4053497942,"loss_ref":0.45,"loss_cand":0.2694444444,"train_minutes":2.6300193662},{"Dataset":"incor","Train_Regime":"20pct","Model":"early_channel","Stopping":"early_stop","Technique":"incor_early_channel_earlyStop_TrainData_20pct","Group":"incor_early_channel_earlyStop_Norm_min_max_TrainData_20pct","Preprocessing":"Norm_min_max","Runs":15,"accuracy":0.5622222222,"b_ref":0.55,"b_candidate":0.7140740741,"delta_b_rel":0.3646090535,"loss_ref":0.45,"loss_cand":0.2859259259,"train_minutes":1.8264666663},{"Dataset":"incor","Train_Regime":"20pct","Model":"concat","Stopping":"early_stop","Technique":"incor_concat_earlyStop_TrainData_20pct","Group":"incor_concat_earlyStop_CLAHE_TrainData_20pct","Preprocessing":"CLAHE","Runs":15,"accuracy":0.5896296296,"b_ref":0.55,"b_candidate":0.7237037037,"delta_b_rel":0.3860082305,"loss_ref":0.45,"loss_cand":0.2762962963,"train_minutes":2.3045401918},{"Dataset":"incor","Train_Regime":"20pct","Model":"early_channel","Stopping":"early_stop","Technique":"incor_early_channel_earlyStop_TrainData_20pct","Group":"incor_early_channel_earlyStop_Aug_rotate_100pct_TrainData_20pct","Preprocessing":"Aug_rotate_100pct","Runs":15,"accuracy":0.6659259259,"b_ref":0.55,"b_candidate":0.7561111111,"delta_b_rel":0.4580246914,"loss_ref":0.45,"loss_cand":0.2438888889,"train_minutes":3.7765618907},{"Dataset":"incor","Train_Regime":"20pct","Model":"early_channel","Stopping":"early_stop","Technique":"incor_early_channel_earlyStop_TrainData_20pct","Group":"incor_early_channel_earlyStop_CLAHE_TrainData_20pct","Preprocessing":"CLAHE","Runs":15,"accuracy":0.5703703704,"b_ref":0.55,"b_candidate":0.7088888889,"delta_b_rel":0.3530864198,"loss_ref":0.45,"loss_cand":0.2911111111,"train_minutes":1.7674655647},{"Dataset":"incor","Train_Regime":"20pct","Model":"concat","Stopping":"early_stop","Technique":"incor_concat_earlyStop_TrainData_20pct","Group":"incor_concat_earlyStop_CLAHE_Norm_min_max_Aug_rotate_50pct_TrainData_20pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_50pct","Runs":15,"accuracy":0.6533333333,"b_ref":0.55,"b_candidate":0.7538888889,"delta_b_rel":0.4530864198,"loss_ref":0.45,"loss_cand":0.2461111111,"train_minutes":3.8295416527},{"Dataset":"incor","Train_Regime":"20pct","Model":"concat","Stopping":"early_stop","Technique":"incor_concat_earlyStop_TrainData_20pct","Group":"incor_concat_earlyStop_Aug_rotate_50pct_TrainData_20pct","Preprocessing":"Aug_rotate_50pct","Runs":15,"accuracy":0.6377777778,"b_ref":0.55,"b_candidate":0.7551851852,"delta_b_rel":0.4559670782,"loss_ref":0.45,"loss_cand":0.2448148148,"train_minutes":4.1547870101},{"Dataset":"incor","Train_Regime":"20pct","Model":"early_channel","Stopping":"early_stop","Technique":"incor_early_channel_earlyStop_TrainData_20pct","Group":"incor_early_channel_earlyStop_CLAHE_Norm_min_max_Aug_rotate_100pct_TrainData_20pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_100pct","Runs":15,"accuracy":0.6488888889,"b_ref":0.55,"b_candidate":0.7405555556,"delta_b_rel":0.4234567901,"loss_ref":0.45,"loss_cand":0.2594444444,"train_minutes":3.5148776012},{"Dataset":"incor","Train_Regime":"20pct","Model":"early_channel","Stopping":"early_stop","Technique":"incor_early_channel_earlyStop_TrainData_20pct","Group":"incor_early_channel_earlyStop_ROI_TrainData_20pct","Preprocessing":"ROI","Runs":15,"accuracy":0.5392592593,"b_ref":0.55,"b_candidate":0.6953703704,"delta_b_rel":0.3230452675,"loss_ref":0.45,"loss_cand":0.3046296296,"train_minutes":1.6324695788},{"Dataset":"incor","Train_Regime":"20pct","Model":"concat","Stopping":"early_stop","Technique":"incor_concat_earlyStop_TrainData_20pct","Group":"incor_concat_earlyStop_ROI_TrainData_20pct","Preprocessing":"ROI","Runs":15,"accuracy":0.562962963,"b_ref":0.55,"b_candidate":0.7109259259,"delta_b_rel":0.3576131687,"loss_ref":0.45,"loss_cand":0.2890740741,"train_minutes":2.3932592662},{"Dataset":"incor","Train_Regime":"20pct","Model":"dual","Stopping":"early_stop","Technique":"incor_dual_earlyStop_TrainData_20pct","Group":"incor_dual_earlyStop_Norm_min_max_TrainData_20pct","Preprocessing":"Norm_min_max","Runs":15,"accuracy":0.62,"b_ref":0.55,"b_candidate":0.7464814815,"delta_b_rel":0.4366255144,"loss_ref":0.45,"loss_cand":0.2535185185,"train_minutes":4.0675700325},{"Dataset":"incor","Train_Regime":"20pct","Model":"early_channel","Stopping":"full","Technique":"incor_early_channel_full_TrainData_20pct","Group":"incor_early_channel_full_Aug_rotate_50pct_TrainData_20pct","Preprocessing":"Aug_rotate_50pct","Runs":15,"accuracy":0.6562962963,"b_ref":0.55,"b_candidate":0.7566666667,"delta_b_rel":0.4592592593,"loss_ref":0.45,"loss_cand":0.2433333333,"train_minutes":4.8662680377},{"Dataset":"incor","Train_Regime":"20pct","Model":"early_channel","Stopping":"full","Technique":"incor_early_channel_full_TrainData_20pct","Group":"incor_early_channel_full_CLAHE_TrainData_20pct","Preprocessing":"CLAHE","Runs":15,"accuracy":0.6014814815,"b_ref":0.55,"b_candidate":0.725,"delta_b_rel":0.3888888889,"loss_ref":0.45,"loss_cand":0.275,"train_minutes":3.4697045061},{"Dataset":"incor","Train_Regime":"20pct","Model":"dual","Stopping":"full","Technique":"incor_dual_full_TrainData_20pct","Group":"incor_dual_full_CLAHE_Norm_min_max_Aug_rotate_100pct_TrainData_20pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_100pct","Runs":15,"accuracy":0.6859259259,"b_ref":0.55,"b_candidate":0.7644444444,"delta_b_rel":0.4765432099,"loss_ref":0.45,"loss_cand":0.2355555556,"train_minutes":15.3153457027},{"Dataset":"incor","Train_Regime":"20pct","Model":"early_channel","Stopping":"full","Technique":"incor_early_channel_full_TrainData_20pct","Group":"incor_early_channel_full_Baseline_Raw_TrainData_20pct","Preprocessing":"Baseline_Raw","Runs":15,"accuracy":0.5748148148,"b_ref":0.55,"b_candidate":0.7224074074,"delta_b_rel":0.383127572,"loss_ref":0.45,"loss_cand":0.2775925926,"train_minutes":3.5569940292},{"Dataset":"incor","Train_Regime":"20pct","Model":"dual","Stopping":"full","Technique":"incor_dual_full_TrainData_20pct","Group":"incor_dual_full_Aug_rotate_50pct_TrainData_20pct","Preprocessing":"Aug_rotate_50pct","Runs":15,"accuracy":0.6518518519,"b_ref":0.55,"b_candidate":0.7607407407,"delta_b_rel":0.4683127572,"loss_ref":0.45,"loss_cand":0.2392592593,"train_minutes":11.621451585},{"Dataset":"incor","Train_Regime":"20pct","Model":"concat","Stopping":"early_stop","Technique":"incor_concat_earlyStop_TrainData_20pct","Group":"incor_concat_earlyStop_Norm_min_max_TrainData_20pct","Preprocessing":"Norm_min_max","Runs":15,"accuracy":0.5666666667,"b_ref":0.55,"b_candidate":0.7053703704,"delta_b_rel":0.3452674897,"loss_ref":0.45,"loss_cand":0.2946296296,"train_minutes":2.8984063954},{"Dataset":"incor","Train_Regime":"20pct","Model":"early_channel","Stopping":"full","Technique":"incor_early_channel_full_TrainData_20pct","Group":"incor_early_channel_full_Aug_rotate_100pct_TrainData_20pct","Preprocessing":"Aug_rotate_100pct","Runs":15,"accuracy":0.6622222222,"b_ref":0.55,"b_candidate":0.7575925926,"delta_b_rel":0.4613168724,"loss_ref":0.45,"loss_cand":0.2424074074,"train_minutes":6.3492781138},{"Dataset":"incor","Train_Regime":"20pct","Model":"concat","Stopping":"full","Technique":"incor_concat_full_TrainData_20pct","Group":"incor_concat_full_Aug_rotate_100pct_TrainData_20pct","Preprocessing":"Aug_rotate_100pct","Runs":15,"accuracy":0.6592592593,"b_ref":0.55,"b_candidate":0.757962963,"delta_b_rel":0.4621399177,"loss_ref":0.45,"loss_cand":0.242037037,"train_minutes":10.3889495767},{"Dataset":"incor","Train_Regime":"20pct","Model":"early_channel","Stopping":"full","Technique":"incor_early_channel_full_TrainData_20pct","Group":"incor_early_channel_full_Norm_min_max_TrainData_20pct","Preprocessing":"Norm_min_max","Runs":15,"accuracy":0.5703703704,"b_ref":0.55,"b_candidate":0.7140740741,"delta_b_rel":0.3646090535,"loss_ref":0.45,"loss_cand":0.2859259259,"train_minutes":3.5594354537},{"Dataset":"incor","Train_Regime":"20pct","Model":"dual","Stopping":"early_stop","Technique":"incor_dual_earlyStop_TrainData_20pct","Group":"incor_dual_earlyStop_Baseline_Raw_TrainData_20pct","Preprocessing":"Baseline_Raw","Runs":15,"accuracy":0.6118518519,"b_ref":0.55,"b_candidate":0.7314814815,"delta_b_rel":0.4032921811,"loss_ref":0.45,"loss_cand":0.2685185185,"train_minutes":4.4181419433},{"Dataset":"incor","Train_Regime":"20pct","Model":"dual","Stopping":"full","Technique":"incor_dual_full_TrainData_20pct","Group":"incor_dual_full_Aug_rotate_100pct_TrainData_20pct","Preprocessing":"Aug_rotate_100pct","Runs":15,"accuracy":0.6637037037,"b_ref":0.55,"b_candidate":0.7572222222,"delta_b_rel":0.4604938272,"loss_ref":0.45,"loss_cand":0.2427777778,"train_minutes":14.0777455425},{"Dataset":"incor","Train_Regime":"20pct","Model":"dual","Stopping":"early_stop","Technique":"incor_dual_earlyStop_TrainData_20pct","Group":"incor_dual_earlyStop_ROI_TrainData_20pct","Preprocessing":"ROI","Runs":15,"accuracy":0.5992592593,"b_ref":0.55,"b_candidate":0.7257407407,"delta_b_rel":0.3905349794,"loss_ref":0.45,"loss_cand":0.2742592593,"train_minutes":4.2395635184},{"Dataset":"incor","Train_Regime":"20pct","Model":"early_channel","Stopping":"full","Technique":"incor_early_channel_full_TrainData_20pct","Group":"incor_early_channel_full_ROI_TrainData_20pct","Preprocessing":"ROI","Runs":15,"accuracy":0.557037037,"b_ref":0.55,"b_candidate":0.7090740741,"delta_b_rel":0.3534979424,"loss_ref":0.45,"loss_cand":0.2909259259,"train_minutes":3.5553993906},{"Dataset":"incor","Train_Regime":"20pct","Model":"dual","Stopping":"early_stop","Technique":"incor_dual_earlyStop_TrainData_20pct","Group":"incor_dual_earlyStop_CLAHE_TrainData_20pct","Preprocessing":"CLAHE","Runs":15,"accuracy":0.5977777778,"b_ref":0.55,"b_candidate":0.7127777778,"delta_b_rel":0.3617283951,"loss_ref":0.45,"loss_cand":0.2872222222,"train_minutes":3.7486083778},{"Dataset":"incor","Train_Regime":"20pct","Model":"dual","Stopping":"full","Technique":"incor_dual_full_TrainData_20pct","Group":"incor_dual_full_CLAHE_TrainData_20pct","Preprocessing":"CLAHE","Runs":15,"accuracy":0.657037037,"b_ref":0.55,"b_candidate":0.7548148148,"delta_b_rel":0.4551440329,"loss_ref":0.45,"loss_cand":0.2451851852,"train_minutes":11.116287374},{"Dataset":"incor","Train_Regime":"20pct","Model":"dual","Stopping":"early_stop","Technique":"incor_dual_earlyStop_TrainData_20pct","Group":"incor_dual_earlyStop_CLAHE_Norm_min_max_Aug_rotate_100pct_TrainData_20pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_100pct","Runs":15,"accuracy":0.6725925926,"b_ref":0.55,"b_candidate":0.7537037037,"delta_b_rel":0.4526748971,"loss_ref":0.45,"loss_cand":0.2462962963,"train_minutes":8.2566706165},{"Dataset":"incor","Train_Regime":"20pct","Model":"concat","Stopping":"early_stop","Technique":"incor_concat_earlyStop_TrainData_20pct","Group":"incor_concat_earlyStop_CLAHE_Norm_min_max_Aug_rotate_100pct_TrainData_20pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_100pct","Runs":15,"accuracy":0.662962963,"b_ref":0.55,"b_candidate":0.7511111111,"delta_b_rel":0.4469135802,"loss_ref":0.45,"loss_cand":0.2488888889,"train_minutes":5.4412123876},{"Dataset":"incor","Train_Regime":"20pct","Model":"concat","Stopping":"early_stop","Technique":"incor_concat_earlyStop_TrainData_20pct","Group":"incor_concat_earlyStop_Aug_rotate_100pct_TrainData_20pct","Preprocessing":"Aug_rotate_100pct","Runs":15,"accuracy":0.6503703704,"b_ref":0.55,"b_candidate":0.7501851852,"delta_b_rel":0.4448559671,"loss_ref":0.45,"loss_cand":0.2498148148,"train_minutes":5.9266430471},{"Dataset":"incor","Train_Regime":"20pct","Model":"early_channel","Stopping":"full","Technique":"incor_early_channel_full_TrainData_20pct","Group":"incor_early_channel_full_CLAHE_Norm_min_max_Aug_rotate_100pct_TrainData_20pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_100pct","Runs":15,"accuracy":0.662962963,"b_ref":0.55,"b_candidate":0.75,"delta_b_rel":0.4444444444,"loss_ref":0.45,"loss_cand":0.25,"train_minutes":6.1546629175},{"Dataset":"incor","Train_Regime":"20pct","Model":"dual","Stopping":"early_stop","Technique":"incor_dual_earlyStop_TrainData_20pct","Group":"incor_dual_earlyStop_Aug_rotate_50pct_TrainData_20pct","Preprocessing":"Aug_rotate_50pct","Runs":15,"accuracy":0.6318518519,"b_ref":0.55,"b_candidate":0.7483333333,"delta_b_rel":0.4407407407,"loss_ref":0.45,"loss_cand":0.2516666667,"train_minutes":5.6200400024},{"Dataset":"incor","Train_Regime":"20pct","Model":"dual","Stopping":"early_stop","Technique":"incor_dual_earlyStop_TrainData_20pct","Group":"incor_dual_earlyStop_Aug_rotate_100pct_TrainData_20pct","Preprocessing":"Aug_rotate_100pct","Runs":15,"accuracy":0.662962963,"b_ref":0.55,"b_candidate":0.7464814815,"delta_b_rel":0.4366255144,"loss_ref":0.45,"loss_cand":0.2535185185,"train_minutes":8.6377591583},{"Dataset":"incor","Train_Regime":"20pct","Model":"early_channel","Stopping":"full","Technique":"incor_early_channel_full_TrainData_20pct","Group":"incor_early_channel_full_CLAHE_Norm_min_max_Aug_rotate_50pct_TrainData_20pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_50pct","Runs":15,"accuracy":0.6266666667,"b_ref":0.55,"b_candidate":0.717037037,"delta_b_rel":0.3711934156,"loss_ref":0.45,"loss_cand":0.282962963,"train_minutes":4.723774066},{"Dataset":"incor","Train_Regime":"20pct","Model":"concat","Stopping":"full","Technique":"incor_concat_full_TrainData_20pct","Group":"incor_concat_full_CLAHE_TrainData_20pct","Preprocessing":"CLAHE","Runs":15,"accuracy":0.6303703704,"b_ref":0.55,"b_candidate":0.742962963,"delta_b_rel":0.4288065844,"loss_ref":0.45,"loss_cand":0.257037037,"train_minutes":5.5474800462},{"Dataset":"incor","Train_Regime":"20pct","Model":"dual","Stopping":"full","Technique":"incor_dual_full_TrainData_20pct","Group":"incor_dual_full_Baseline_Raw_TrainData_20pct","Preprocessing":"Baseline_Raw","Runs":15,"accuracy":0.6148148148,"b_ref":0.55,"b_candidate":0.7444444444,"delta_b_rel":0.4320987654,"loss_ref":0.45,"loss_cand":0.2555555556,"train_minutes":9.4075589561},{"Dataset":"incor","Train_Regime":"20pct","Model":"dual","Stopping":"full","Technique":"incor_dual_full_TrainData_20pct","Group":"incor_dual_full_CLAHE_Norm_min_max_Aug_rotate_50pct_TrainData_20pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_50pct","Runs":15,"accuracy":0.6637037037,"b_ref":0.55,"b_candidate":0.742037037,"delta_b_rel":0.4267489712,"loss_ref":0.45,"loss_cand":0.257962963,"train_minutes":11.3828544392},{"Dataset":"incor","Train_Regime":"20pct","Model":"concat","Stopping":"full","Technique":"incor_concat_full_TrainData_20pct","Group":"incor_concat_full_Baseline_Raw_TrainData_20pct","Preprocessing":"Baseline_Raw","Runs":15,"accuracy":0.5925925926,"b_ref":0.55,"b_candidate":0.7368518519,"delta_b_rel":0.4152263374,"loss_ref":0.45,"loss_cand":0.2631481481,"train_minutes":5.6188495776},{"Dataset":"incor","Train_Regime":"20pct","Model":"dual","Stopping":"early_stop","Technique":"incor_dual_earlyStop_TrainData_20pct","Group":"incor_dual_earlyStop_CLAHE_Norm_min_max_Aug_rotate_50pct_TrainData_20pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_50pct","Runs":15,"accuracy":0.6237037037,"b_ref":0.55,"b_candidate":0.7096296296,"delta_b_rel":0.3547325103,"loss_ref":0.45,"loss_cand":0.2903703704,"train_minutes":5.3507885528},{"Dataset":"incor","Train_Regime":"20pct","Model":"concat","Stopping":"full","Technique":"incor_concat_full_TrainData_20pct","Group":"incor_concat_full_ROI_TrainData_20pct","Preprocessing":"ROI","Runs":15,"accuracy":0.5903703704,"b_ref":0.55,"b_candidate":0.7333333333,"delta_b_rel":0.4074074074,"loss_ref":0.45,"loss_cand":0.2666666667,"train_minutes":5.6428553123},{"Dataset":"incor","Train_Regime":"20pct","Model":"concat","Stopping":"full","Technique":"incor_concat_full_TrainData_20pct","Group":"incor_concat_full_Aug_rotate_50pct_TrainData_20pct","Preprocessing":"Aug_rotate_50pct","Runs":15,"accuracy":0.6259259259,"b_ref":0.55,"b_candidate":0.7338888889,"delta_b_rel":0.4086419753,"loss_ref":0.45,"loss_cand":0.2661111111,"train_minutes":7.9440675068},{"Dataset":"incor","Train_Regime":"20pct","Model":"concat","Stopping":"full","Technique":"incor_concat_full_TrainData_20pct","Group":"incor_concat_full_CLAHE_Norm_min_max_Aug_rotate_50pct_TrainData_20pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_50pct","Runs":15,"accuracy":0.6488888889,"b_ref":0.55,"b_candidate":0.7324074074,"delta_b_rel":0.4053497942,"loss_ref":0.45,"loss_cand":0.2675925926,"train_minutes":7.5846712518},{"Dataset":"incor","Train_Regime":"20pct","Model":"dual","Stopping":"full","Technique":"incor_dual_full_TrainData_20pct","Group":"incor_dual_full_ROI_TrainData_20pct","Preprocessing":"ROI","Runs":15,"accuracy":0.6051851852,"b_ref":0.55,"b_candidate":0.7312962963,"delta_b_rel":0.4028806584,"loss_ref":0.45,"loss_cand":0.2687037037,"train_minutes":8.7759139048},{"Dataset":"incor","Train_Regime":"20pct","Model":"concat","Stopping":"full","Technique":"incor_concat_full_TrainData_20pct","Group":"incor_concat_full_Norm_min_max_TrainData_20pct","Preprocessing":"Norm_min_max","Runs":14,"accuracy":0.6095238095,"b_ref":0.55,"b_candidate":0.7265873016,"delta_b_rel":0.3924162257,"loss_ref":0.45,"loss_cand":0.2734126984,"train_minutes":5.6630483815},{"Dataset":"incor","Train_Regime":"10pct","Model":"early_channel","Stopping":"early_stop","Technique":"incor_early_channel_earlyStop_TrainData_10pct","Group":"incor_early_channel_earlyStop_Aug_rotate_50pct_TrainData_10pct","Preprocessing":"Aug_rotate_50pct","Runs":15,"accuracy":0.5785185185,"b_ref":0.55,"b_candidate":0.7198148148,"delta_b_rel":0.3773662551,"loss_ref":0.45,"loss_cand":0.2801851852,"train_minutes":1.569886468},{"Dataset":"incor","Train_Regime":"10pct","Model":"early_channel","Stopping":"full","Technique":"incor_early_channel_full_TrainData_10pct","Group":"incor_early_channel_full_Norm_min_max_TrainData_10pct","Preprocessing":"Norm_min_max","Runs":15,"accuracy":0.5785185185,"b_ref":0.55,"b_candidate":0.6983333333,"delta_b_rel":0.3296296296,"loss_ref":0.45,"loss_cand":0.3016666667,"train_minutes":2.1502940541},{"Dataset":"incor","Train_Regime":"10pct","Model":"early_channel","Stopping":"early_stop","Technique":"incor_early_channel_earlyStop_TrainData_10pct","Group":"incor_early_channel_earlyStop_CLAHE_Norm_min_max_Aug_rotate_50pct_TrainData_10pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_50pct","Runs":15,"accuracy":0.5748148148,"b_ref":0.55,"b_candidate":0.6807407407,"delta_b_rel":0.2909465021,"loss_ref":0.45,"loss_cand":0.3192592593,"train_minutes":1.5933284473},{"Dataset":"incor","Train_Regime":"10pct","Model":"early_channel","Stopping":"early_stop","Technique":"incor_early_channel_earlyStop_TrainData_10pct","Group":"incor_early_channel_earlyStop_Aug_rotate_100pct_TrainData_10pct","Preprocessing":"Aug_rotate_100pct","Runs":15,"accuracy":0.5762962963,"b_ref":0.55,"b_candidate":0.6946296296,"delta_b_rel":0.321399177,"loss_ref":0.45,"loss_cand":0.3053703704,"train_minutes":2.1759760703},{"Dataset":"incor","Train_Regime":"10pct","Model":"dual","Stopping":"early_stop","Technique":"incor_dual_earlyStop_TrainData_10pct","Group":"incor_dual_earlyStop_ROI_TrainData_10pct","Preprocessing":"ROI","Runs":15,"accuracy":0.5740740741,"b_ref":0.55,"b_candidate":0.707037037,"delta_b_rel":0.3489711934,"loss_ref":0.45,"loss_cand":0.292962963,"train_minutes":2.7414979847},{"Dataset":"incor","Train_Regime":"10pct","Model":"early_channel","Stopping":"full","Technique":"incor_early_channel_full_TrainData_10pct","Group":"incor_early_channel_full_Aug_rotate_50pct_TrainData_10pct","Preprocessing":"Aug_rotate_50pct","Runs":15,"accuracy":0.5992592593,"b_ref":0.55,"b_candidate":0.7072222222,"delta_b_rel":0.349382716,"loss_ref":0.45,"loss_cand":0.2927777778,"train_minutes":2.864762915},{"Dataset":"incor","Train_Regime":"10pct","Model":"early_channel","Stopping":"early_stop","Technique":"incor_early_channel_earlyStop_TrainData_10pct","Group":"incor_early_channel_earlyStop_Baseline_Raw_TrainData_10pct","Preprocessing":"Baseline_Raw","Runs":15,"accuracy":0.4925925926,"b_ref":0.55,"b_candidate":0.6612962963,"delta_b_rel":0.2473251029,"loss_ref":0.45,"loss_cand":0.3387037037,"train_minutes":1.0350651821},{"Dataset":"incor","Train_Regime":"10pct","Model":"concat","Stopping":"early_stop","Technique":"incor_concat_earlyStop_TrainData_10pct","Group":"incor_concat_earlyStop_Aug_rotate_50pct_TrainData_10pct","Preprocessing":"Aug_rotate_50pct","Runs":15,"accuracy":0.5281481481,"b_ref":0.55,"b_candidate":0.6742592593,"delta_b_rel":0.2897119342,"loss_ref":0.45,"loss_cand":0.3257407407,"train_minutes":1.9592404805},{"Dataset":"incor","Train_Regime":"10pct","Model":"dual","Stopping":"early_stop","Technique":"incor_dual_earlyStop_TrainData_10pct","Group":"incor_dual_earlyStop_Aug_rotate_100pct_TrainData_10pct","Preprocessing":"Aug_rotate_100pct","Runs":15,"accuracy":0.5785185185,"b_ref":0.55,"b_candidate":0.7111111111,"delta_b_rel":0.3580246914,"loss_ref":0.45,"loss_cand":0.2888888889,"train_minutes":3.3956842902},{"Dataset":"incor","Train_Regime":"10pct","Model":"concat","Stopping":"early_stop","Technique":"incor_concat_earlyStop_TrainData_10pct","Group":"incor_concat_earlyStop_ROI_TrainData_10pct","Preprocessing":"ROI","Runs":15,"accuracy":0.5096296296,"b_ref":0.55,"b_candidate":0.6622222222,"delta_b_rel":0.249382716,"loss_ref":0.45,"loss_cand":0.3377777778,"train_minutes":1.4950704225},{"Dataset":"incor","Train_Regime":"10pct","Model":"concat","Stopping":"early_stop","Technique":"incor_concat_earlyStop_TrainData_10pct","Group":"incor_concat_earlyStop_CLAHE_Norm_min_max_Aug_rotate_50pct_TrainData_10pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_50pct","Runs":15,"accuracy":0.5785185185,"b_ref":0.55,"b_candidate":0.6811111111,"delta_b_rel":0.2913580247,"loss_ref":0.45,"loss_cand":0.3188888889,"train_minutes":2.399040006},{"Dataset":"incor","Train_Regime":"10pct","Model":"concat","Stopping":"early_stop","Technique":"incor_concat_earlyStop_TrainData_10pct","Group":"incor_concat_earlyStop_Aug_rotate_100pct_TrainData_10pct","Preprocessing":"Aug_rotate_100pct","Runs":15,"accuracy":0.5674074074,"b_ref":0.55,"b_candidate":0.7033333333,"delta_b_rel":0.3407407407,"loss_ref":0.45,"loss_cand":0.2966666667,"train_minutes":3.3611483359},{"Dataset":"incor","Train_Regime":"10pct","Model":"early_channel","Stopping":"early_stop","Technique":"incor_early_channel_earlyStop_TrainData_10pct","Group":"incor_early_channel_earlyStop_CLAHE_Norm_min_max_Aug_rotate_100pct_TrainData_10pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_100pct","Runs":15,"accuracy":0.5688888889,"b_ref":0.55,"b_candidate":0.6737037037,"delta_b_rel":0.2748971193,"loss_ref":0.45,"loss_cand":0.3262962963,"train_minutes":2.131556002},{"Dataset":"incor","Train_Regime":"10pct","Model":"early_channel","Stopping":"full","Technique":"incor_early_channel_full_TrainData_10pct","Group":"incor_early_channel_full_Aug_rotate_100pct_TrainData_10pct","Preprocessing":"Aug_rotate_100pct","Runs":15,"accuracy":0.6044444444,"b_ref":0.55,"b_candidate":0.7044444444,"delta_b_rel":0.3432098765,"loss_ref":0.45,"loss_cand":0.2955555556,"train_minutes":3.6320343645},{"Dataset":"incor","Train_Regime":"10pct","Model":"early_channel","Stopping":"early_stop","Technique":"incor_early_channel_earlyStop_TrainData_10pct","Group":"incor_early_channel_earlyStop_CLAHE_TrainData_10pct","Preprocessing":"CLAHE","Runs":15,"accuracy":0.5125925926,"b_ref":0.55,"b_candidate":0.647962963,"delta_b_rel":0.2176954733,"loss_ref":0.45,"loss_cand":0.352037037,"train_minutes":1.1891892335},{"Dataset":"incor","Train_Regime":"10pct","Model":"dual","Stopping":"early_stop","Technique":"incor_dual_earlyStop_TrainData_10pct","Group":"incor_dual_earlyStop_Baseline_Raw_TrainData_10pct","Preprocessing":"Baseline_Raw","Runs":15,"accuracy":0.5422222222,"b_ref":0.55,"b_candidate":0.672962963,"delta_b_rel":0.2794238683,"loss_ref":0.45,"loss_cand":0.327037037,"train_minutes":2.5558404054},{"Dataset":"incor","Train_Regime":"10pct","Model":"early_channel","Stopping":"full","Technique":"incor_early_channel_full_TrainData_10pct","Group":"incor_early_channel_full_CLAHE_TrainData_10pct","Preprocessing":"CLAHE","Runs":15,"accuracy":0.5496296296,"b_ref":0.55,"b_candidate":0.6648148148,"delta_b_rel":0.2551440329,"loss_ref":0.45,"loss_cand":0.3351851852,"train_minutes":2.0736050087},{"Dataset":"incor","Train_Regime":"10pct","Model":"concat","Stopping":"full","Technique":"incor_concat_full_TrainData_10pct","Group":"incor_concat_full_Aug_rotate_100pct_TrainData_10pct","Preprocessing":"Aug_rotate_100pct","Runs":15,"accuracy":0.6066666667,"b_ref":0.55,"b_candidate":0.7168518519,"delta_b_rel":0.370781893,"loss_ref":0.45,"loss_cand":0.2831481481,"train_minutes":5.7569846103},{"Dataset":"incor","Train_Regime":"10pct","Model":"dual","Stopping":"full","Technique":"incor_dual_full_TrainData_10pct","Group":"incor_dual_full_Aug_rotate_100pct_TrainData_10pct","Preprocessing":"Aug_rotate_100pct","Runs":15,"accuracy":0.5681481481,"b_ref":0.55,"b_candidate":0.717962963,"delta_b_rel":0.3732510288,"loss_ref":0.45,"loss_cand":0.282037037,"train_minutes":9.0218744312},{"Dataset":"incor","Train_Regime":"10pct","Model":"early_channel","Stopping":"full","Technique":"incor_early_channel_full_TrainData_10pct","Group":"incor_early_channel_full_CLAHE_Norm_min_max_Aug_rotate_50pct_TrainData_10pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_50pct","Runs":15,"accuracy":0.5651851852,"b_ref":0.55,"b_candidate":0.6738888889,"delta_b_rel":0.275308642,"loss_ref":0.45,"loss_cand":0.3261111111,"train_minutes":2.7522436192},{"Dataset":"incor","Train_Regime":"10pct","Model":"early_channel","Stopping":"full","Technique":"incor_early_channel_full_TrainData_10pct","Group":"incor_early_channel_full_CLAHE_Norm_min_max_Aug_rotate_100pct_TrainData_10pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_100pct","Runs":15,"accuracy":0.582962963,"b_ref":0.55,"b_candidate":0.6907407407,"delta_b_rel":0.3127572016,"loss_ref":0.45,"loss_cand":0.3092592593,"train_minutes":3.5398487043},{"Dataset":"incor","Train_Regime":"10pct","Model":"concat","Stopping":"full","Technique":"incor_concat_full_TrainData_10pct","Group":"incor_concat_full_Aug_rotate_50pct_TrainData_10pct","Preprocessing":"Aug_rotate_50pct","Runs":15,"accuracy":0.5696296296,"b_ref":0.55,"b_candidate":0.712037037,"delta_b_rel":0.3600823045,"loss_ref":0.45,"loss_cand":0.287962963,"train_minutes":4.8044975779},{"Dataset":"incor","Train_Regime":"10pct","Model":"early_channel","Stopping":"early_stop","Technique":"incor_early_channel_earlyStop_TrainData_10pct","Group":"incor_early_channel_earlyStop_ROI_TrainData_10pct","Preprocessing":"ROI","Runs":15,"accuracy":0.4459259259,"b_ref":0.55,"b_candidate":0.6340740741,"delta_b_rel":0.1868312757,"loss_ref":0.45,"loss_cand":0.3659259259,"train_minutes":1.0318071477},{"Dataset":"incor","Train_Regime":"10pct","Model":"dual","Stopping":"early_stop","Technique":"incor_dual_earlyStop_TrainData_10pct","Group":"incor_dual_earlyStop_Aug_rotate_50pct_TrainData_10pct","Preprocessing":"Aug_rotate_50pct","Runs":15,"accuracy":0.5548148148,"b_ref":0.55,"b_candidate":0.6914814815,"delta_b_rel":0.3144032922,"loss_ref":0.45,"loss_cand":0.3085185185,"train_minutes":4.2377247482},{"Dataset":"incor","Train_Regime":"10pct","Model":"early_channel","Stopping":"full","Technique":"incor_early_channel_full_TrainData_10pct","Group":"incor_early_channel_full_Baseline_Raw_TrainData_10pct","Preprocessing":"Baseline_Raw","Runs":15,"accuracy":0.5051851852,"b_ref":0.55,"b_candidate":0.642037037,"delta_b_rel":0.212345679,"loss_ref":0.45,"loss_cand":0.357962963,"train_minutes":2.1094872967},{"Dataset":"incor","Train_Regime":"10pct","Model":"concat","Stopping":"full","Technique":"incor_concat_full_TrainData_10pct","Group":"incor_concat_full_CLAHE_Norm_min_max_Aug_rotate_50pct_TrainData_10pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_50pct","Runs":15,"accuracy":0.6059259259,"b_ref":0.55,"b_candidate":0.705,"delta_b_rel":0.3444444444,"loss_ref":0.45,"loss_cand":0.295,"train_minutes":4.3442117082},{"Dataset":"incor","Train_Regime":"10pct","Model":"concat","Stopping":"early_stop","Technique":"incor_concat_earlyStop_TrainData_10pct","Group":"incor_concat_earlyStop_CLAHE_TrainData_10pct","Preprocessing":"CLAHE","Runs":15,"accuracy":0.5503703704,"b_ref":0.55,"b_candidate":0.632962963,"delta_b_rel":0.1843621399,"loss_ref":0.45,"loss_cand":0.367037037,"train_minutes":1.5799425824},{"Dataset":"incor","Train_Regime":"10pct","Model":"concat","Stopping":"full","Technique":"incor_concat_full_TrainData_10pct","Group":"incor_concat_full_Norm_min_max_TrainData_10pct","Preprocessing":"Norm_min_max","Runs":15,"accuracy":0.5474074074,"b_ref":0.55,"b_candidate":0.6551851852,"delta_b_rel":0.250617284,"loss_ref":0.45,"loss_cand":0.3448148148,"train_minutes":3.2274498248},{"Dataset":"incor","Train_Regime":"10pct","Model":"dual","Stopping":"full","Technique":"incor_dual_full_TrainData_10pct","Group":"incor_dual_full_Baseline_Raw_TrainData_10pct","Preprocessing":"Baseline_Raw","Runs":15,"accuracy":0.5925925926,"b_ref":0.55,"b_candidate":0.702962963,"delta_b_rel":0.3399176955,"loss_ref":0.45,"loss_cand":0.297037037,"train_minutes":6.5572034134},{"Dataset":"incor","Train_Regime":"10pct","Model":"concat","Stopping":"full","Technique":"incor_concat_full_TrainData_10pct","Group":"incor_concat_full_Baseline_Raw_TrainData_10pct","Preprocessing":"Baseline_Raw","Runs":15,"accuracy":0.5074074074,"b_ref":0.55,"b_candidate":0.6501851852,"delta_b_rel":0.2374485597,"loss_ref":0.45,"loss_cand":0.3498148148,"train_minutes":3.2257215704},{"Dataset":"incor","Train_Regime":"10pct","Model":"early_channel","Stopping":"full","Technique":"incor_early_channel_full_TrainData_10pct","Group":"incor_early_channel_full_ROI_TrainData_10pct","Preprocessing":"ROI","Runs":15,"accuracy":0.4503703704,"b_ref":0.55,"b_candidate":0.6331481481,"delta_b_rel":0.1851851852,"loss_ref":0.45,"loss_cand":0.3668518519,"train_minutes":2.1059094217},{"Dataset":"incor","Train_Regime":"10pct","Model":"concat","Stopping":"full","Technique":"incor_concat_full_TrainData_10pct","Group":"incor_concat_full_ROI_TrainData_10pct","Preprocessing":"ROI","Runs":15,"accuracy":0.5303703704,"b_ref":0.55,"b_candidate":0.6461111111,"delta_b_rel":0.224691358,"loss_ref":0.45,"loss_cand":0.3538888889,"train_minutes":3.2096670135},{"Dataset":"incor","Train_Regime":"10pct","Model":"concat","Stopping":"early_stop","Technique":"incor_concat_earlyStop_TrainData_10pct","Group":"incor_concat_earlyStop_Baseline_Raw_TrainData_10pct","Preprocessing":"Baseline_Raw","Runs":15,"accuracy":0.4562962963,"b_ref":0.55,"b_candidate":0.6018518519,"delta_b_rel":0.1580246914,"loss_ref":0.45,"loss_cand":0.3981481481,"train_minutes":1.4609326506},{"Dataset":"incor","Train_Regime":"10pct","Model":"concat","Stopping":"early_stop","Technique":"incor_concat_earlyStop_TrainData_10pct","Group":"incor_concat_earlyStop_CLAHE_Norm_min_max_Aug_rotate_100pct_TrainData_10pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_100pct","Runs":15,"accuracy":0.5725925926,"b_ref":0.55,"b_candidate":0.6614814815,"delta_b_rel":0.2477366255,"loss_ref":0.45,"loss_cand":0.3385185185,"train_minutes":3.9866175506},{"Dataset":"incor","Train_Regime":"10pct","Model":"dual","Stopping":"early_stop","Technique":"incor_dual_earlyStop_TrainData_10pct","Group":"incor_dual_earlyStop_CLAHE_Norm_min_max_Aug_rotate_50pct_TrainData_10pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_50pct","Runs":15,"accuracy":0.4888888889,"b_ref":0.55,"b_candidate":0.6498148148,"delta_b_rel":0.2218106996,"loss_ref":0.45,"loss_cand":0.3501851852,"train_minutes":3.4872419368},{"Dataset":"incor","Train_Regime":"10pct","Model":"concat","Stopping":"full","Technique":"incor_concat_full_TrainData_10pct","Group":"incor_concat_full_CLAHE_TrainData_10pct","Preprocessing":"CLAHE","Runs":15,"accuracy":0.5622222222,"b_ref":0.55,"b_candidate":0.6368518519,"delta_b_rel":0.1930041152,"loss_ref":0.45,"loss_cand":0.3631481481,"train_minutes":3.1995108464},{"Dataset":"incor","Train_Regime":"10pct","Model":"dual","Stopping":"full","Technique":"incor_dual_full_TrainData_10pct","Group":"incor_dual_full_ROI_TrainData_10pct","Preprocessing":"ROI","Runs":15,"accuracy":0.5548148148,"b_ref":0.55,"b_candidate":0.6903703704,"delta_b_rel":0.3119341564,"loss_ref":0.45,"loss_cand":0.3096296296,"train_minutes":6.4902346929},{"Dataset":"incor","Train_Regime":"10pct","Model":"dual","Stopping":"early_stop","Technique":"incor_dual_earlyStop_TrainData_10pct","Group":"incor_dual_earlyStop_CLAHE_TrainData_10pct","Preprocessing":"CLAHE","Runs":15,"accuracy":0.5022222222,"b_ref":0.55,"b_candidate":0.6251851852,"delta_b_rel":0.1670781893,"loss_ref":0.45,"loss_cand":0.3748148148,"train_minutes":2.9256064635},{"Dataset":"incor","Train_Regime":"10pct","Model":"dual","Stopping":"full","Technique":"incor_dual_full_TrainData_10pct","Group":"incor_dual_full_Norm_min_max_TrainData_10pct","Preprocessing":"Norm_min_max","Runs":15,"accuracy":0.5622222222,"b_ref":0.55,"b_candidate":0.6837037037,"delta_b_rel":0.2971193416,"loss_ref":0.45,"loss_cand":0.3162962963,"train_minutes":6.490900703},{"Dataset":"incor","Train_Regime":"10pct","Model":"dual","Stopping":"early_stop","Technique":"incor_dual_earlyStop_TrainData_10pct","Group":"incor_dual_earlyStop_CLAHE_Norm_min_max_Aug_rotate_100pct_TrainData_10pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_100pct","Runs":15,"accuracy":0.5274074074,"b_ref":0.55,"b_candidate":0.6083333333,"delta_b_rel":0.141563786,"loss_ref":0.45,"loss_cand":0.3916666667,"train_minutes":3.4880046188},{"Dataset":"incor","Train_Regime":"10pct","Model":"dual","Stopping":"full","Technique":"incor_dual_full_TrainData_10pct","Group":"incor_dual_full_Aug_rotate_50pct_TrainData_10pct","Preprocessing":"Aug_rotate_50pct","Runs":15,"accuracy":0.5496296296,"b_ref":0.55,"b_candidate":0.6662962963,"delta_b_rel":0.258436214,"loss_ref":0.45,"loss_cand":0.3337037037,"train_minutes":7.7920711345},{"Dataset":"incor","Train_Regime":"10pct","Model":"concat","Stopping":"full","Technique":"incor_concat_full_TrainData_10pct","Group":"incor_concat_full_CLAHE_Norm_min_max_Aug_rotate_100pct_TrainData_10pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_100pct","Runs":15,"accuracy":0.5696296296,"b_ref":0.55,"b_candidate":0.662962963,"delta_b_rel":0.2510288066,"loss_ref":0.45,"loss_cand":0.337037037,"train_minutes":5.7519124638},{"Dataset":"incor","Train_Regime":"10pct","Model":"dual","Stopping":"full","Technique":"incor_dual_full_TrainData_10pct","Group":"incor_dual_full_CLAHE_Norm_min_max_Aug_rotate_100pct_TrainData_10pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_100pct","Runs":15,"accuracy":0.542962963,"b_ref":0.55,"b_candidate":0.6590740741,"delta_b_rel":0.2423868313,"loss_ref":0.45,"loss_cand":0.3409259259,"train_minutes":9.2893294793},{"Dataset":"incor","Train_Regime":"10pct","Model":"dual","Stopping":"early_stop","Technique":"incor_dual_earlyStop_TrainData_10pct","Group":"incor_dual_earlyStop_Norm_min_max_TrainData_10pct","Preprocessing":"Norm_min_max","Runs":15,"accuracy":0.3333333333,"b_ref":0.55,"b_candidate":0.5833333333,"delta_b_rel":0.0740740741,"loss_ref":0.45,"loss_cand":0.4166666667,"train_minutes":2.5140367434},{"Dataset":"incor","Train_Regime":"10pct","Model":"early_channel","Stopping":"early_stop","Technique":"incor_early_channel_earlyStop_TrainData_10pct","Group":"incor_early_channel_earlyStop_Norm_min_max_TrainData_10pct","Preprocessing":"Norm_min_max","Runs":15,"accuracy":0.3481481481,"b_ref":0.55,"b_candidate":0.5331481481,"delta_b_rel":0.0374485597,"loss_ref":0.45,"loss_cand":0.4668518519,"train_minutes":1.0076795944},{"Dataset":"incor","Train_Regime":"10pct","Model":"dual","Stopping":"full","Technique":"incor_dual_full_TrainData_10pct","Group":"incor_dual_full_CLAHE_Norm_min_max_Aug_rotate_50pct_TrainData_10pct","Preprocessing":"CLAHE_Norm_min_max_Aug_rotate_50pct","Runs":15,"accuracy":0.5237037037,"b_ref":0.55,"b_candidate":0.6272222222,"delta_b_rel":0.1716049383,"loss_ref":0.45,"loss_cand":0.3727777778,"train_minutes":7.6122965927},{"Dataset":"incor","Train_Regime":"10pct","Model":"dual","Stopping":"full","Technique":"incor_dual_full_TrainData_10pct","Group":"incor_dual_full_CLAHE_TrainData_10pct","Preprocessing":"CLAHE","Runs":15,"accuracy":0.5074074074,"b_ref":0.55,"b_candidate":0.6212962963,"delta_b_rel":0.1592592593,"loss_ref":0.45,"loss_cand":0.3787037037,"train_minutes":6.7355996823},{"Dataset":"incor","Train_Regime":"10pct","Model":"concat","Stopping":"early_stop","Technique":"incor_concat_earlyStop_TrainData_10pct","Group":"incor_concat_earlyStop_Norm_min_max_TrainData_10pct","Preprocessing":"Norm_min_max","Runs":15,"accuracy":0.3185185185,"b_ref":0.55,"b_candidate":0.4924074074,"delta_b_rel":0.0222222222,"loss_ref":0.45,"loss_cand":0.5075925926,"train_minutes":1.4263835979}];
+const PRESETS = {"incor|100pct": {"delta_b_max": 0.81, "t_sat_min": 4.0, "slope_lambda": 0.0005, "t_budget_min": null, "delta_b_per_min": 0.025, "alpha_orth": 4.0, "b_ref": 0.55}, "incor|50pct": {"delta_b_max": 0.74, "t_sat_min": 3.5, "slope_lambda": 0.0007, "t_budget_min": null, "delta_b_per_min": 0.028, "alpha_orth": 3.5, "b_ref": 0.55}, "incor|30pct": {"delta_b_max": 0.65, "t_sat_min": 3.0, "slope_lambda": 0.001, "t_budget_min": null, "delta_b_per_min": 0.03, "alpha_orth": 3.0, "b_ref": 0.55}, "incor|20pct": {"delta_b_max": 0.58, "t_sat_min": 2.5, "slope_lambda": 0.0012, "t_budget_min": null, "delta_b_per_min": 0.032, "alpha_orth": 3.0, "b_ref": 0.55}, "incor|10pct": {"delta_b_max": 0.48, "t_sat_min": 2.0, "slope_lambda": 0.0015, "t_budget_min": null, "delta_b_per_min": 0.035, "alpha_orth": 3.0, "b_ref": 0.55}, "incor|default": {"delta_b_max": 0.65, "t_sat_min": 3.0, "slope_lambda": 0.001, "t_budget_min": null, "delta_b_per_min": 0.03, "alpha_orth": 3.0, "b_ref": 0.55}, "mms|100pct": {"delta_b_max": 0.62, "t_sat_min": 6.0, "slope_lambda": 0.0004, "t_budget_min": null, "delta_b_per_min": 0.02, "alpha_orth": 3.0, "b_ref": null}, "mms|30pct": {"delta_b_max": 0.55, "t_sat_min": 4.0, "slope_lambda": 0.0008, "t_budget_min": null, "delta_b_per_min": 0.025, "alpha_orth": 3.0, "b_ref": null}, "default|default": {"delta_b_max": 0.75, "t_sat_min": 5.0, "slope_lambda": 0.0005, "t_budget_min": null, "delta_b_per_min": 0.025, "alpha_orth": 3.0, "b_ref": null}};
+const TIME_TOL = 0.1;
+const STORAGE_KEY = 'clinical_hybrid_dashboard_state_v2';
+
+let spaceMode = 'db';
+let renderPending = false;
+let isInitialized = false;
+
+const FILTER_DEFS = [
+  { key: 'Dataset', label: 'Dataset' },
+  { key: 'Train_Regime', label: '% TrainData (Partição)' },
+  { key: 'Model', label: 'Modelo (Arquitetura)' },
+  { key: 'Stopping', label: 'Método (Stopping)' },
+  { key: 'Preprocessing', label: 'Pré-processamento' },
+  { key: 'Group', label: 'Grupo / Experimento' }
+];
+
+const filterState = {};
+
+function saveState() {
+  try {
+    const serializedFilters = {};
+    FILTER_DEFS.forEach(f => {
+      serializedFilters[f.key] = [...filterState[f.key]];
+    });
+    const payload = {
+      spaceMode,
+      filters: serializedFilters,
+      params: {
+        dbMax: document.getElementById('param-dbmax').value,
+        tSat: document.getElementById('param-tsat').value,
+        tBudget: document.getElementById('param-tbudget').value,
+        lambda: document.getElementById('param-lambda').value,
+        alpha: document.getElementById('param-alpha').value,
+        useBref: document.getElementById('use-bref-override').checked,
+        brefVal: document.getElementById('param-bref').value,
+        showProj: document.getElementById('show-projections').checked
+      }
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+  } catch (e) {}
+}
+
+function restoreState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return false;
+    const saved = JSON.parse(raw);
+
+    if (saved.filters) {
+      FILTER_DEFS.forEach(f => {
+        const validSet = new Set(RAW_DATA.map(d => d[f.key]));
+        const restored = (saved.filters[f.key] || []).filter(v => validSet.has(v));
+        filterState[f.key] = new Set(restored);
+        syncCheckboxes(f.key);
+      });
+    }
+    if (saved.params) {
+      document.getElementById('param-dbmax').value = saved.params.dbMax;
+      document.getElementById('param-tsat').value = saved.params.tSat;
+      document.getElementById('param-tbudget').value = saved.params.tBudget;
+      document.getElementById('param-lambda').value = saved.params.lambda;
+      document.getElementById('param-alpha').value = saved.params.alpha;
+      document.getElementById('use-bref-override').checked = saved.params.useBref;
+      document.getElementById('param-bref').value = saved.params.brefVal;
+      document.getElementById('show-projections').checked = saved.params.showProj;
+    }
+    if (saved.spaceMode) {
+      spaceMode = saved.spaceMode;
+      document.getElementById('btn-mode-db').classList.toggle('active', spaceMode === 'db');
+      document.getElementById('btn-mode-loss').classList.toggle('active', spaceMode === 'loss');
+    }
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function initFilters() {
+  const container = document.getElementById('filters-container');
+  container.innerHTML = '';
+
+  FILTER_DEFS.forEach(f => {
+    const uniqueVals = [...new Set(RAW_DATA.map(d => d[f.key]))].sort((a, b) => {
+      if (f.key === 'Train_Regime') {
+        const na = parseInt(a) || 0, nb = parseInt(b) || 0;
+        return nb - na;
+      }
+      return String(a).localeCompare(String(b));
+    });
+
+    filterState[f.key] = new Set(uniqueVals);
+
+    const block = document.createElement('div');
+    block.className = 'filter-block';
+    block.innerHTML = `
+      <div class="filter-header">
+        <span>${f.label}</span>
+        <div>
+          <button type="button" class="mini-btn" onclick="selectAll('${f.key}')">Todos</button>
+          <button type="button" class="mini-btn" onclick="clearAll('${f.key}')">Nenhum</button>
+        </div>
+      </div>
+      <div class="checkbox-list" id="list-${f.key}"></div>
+    `;
+    container.appendChild(block);
+
+    const listEl = block.querySelector(`#list-${f.key}`);
+    uniqueVals.forEach(val => {
+      const item = document.createElement('div');
+      item.className = 'checkbox-item';
+
+      const label = document.createElement('label');
+      label.title = val;
+
+      const chk = document.createElement('input');
+      chk.type = 'checkbox';
+      chk.checked = true;
+      chk.dataset.val = val;
+      chk.addEventListener('change', () => toggleFilter(f.key, val, chk.checked));
+
+      const span = document.createElement('span');
+      span.textContent = val;
+
+      label.appendChild(chk);
+      label.appendChild(span);
+
+      const onlyBtn = document.createElement('button');
+      onlyBtn.type = 'button';
+      onlyBtn.className = 'only-btn';
+      onlyBtn.title = 'Exibir apenas este';
+      onlyBtn.textContent = 'Apenas';
+      onlyBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        selectOnly(f.key, val);
+      });
+
+      item.appendChild(label);
+      item.appendChild(onlyBtn);
+      listEl.appendChild(item);
+    });
+  });
+  document.getElementById('count-total').textContent = RAW_DATA.length;
+}
+
+function syncCheckboxes(key) {
+  const listEl = document.getElementById(`list-${key}`);
+  listEl.querySelectorAll('input[type="checkbox"]').forEach(chk => {
+    chk.checked = filterState[key].has(chk.dataset.val);
+  });
+}
+
+function toggleFilter(key, val, isChecked) {
+  if (isChecked) filterState[key].add(val);
+  else filterState[key].delete(val);
+  scheduleUpdate();
+}
+
+function selectOnly(key, val) {
+  filterState[key] = new Set([val]);
+  syncCheckboxes(key);
+  if (key === 'Train_Regime' || key === 'Dataset') loadPresetForSelection();
+  else scheduleUpdate();
+}
+
+function selectAll(key) {
+  const allVals = RAW_DATA.map(d => d[key]);
+  filterState[key] = new Set(allVals);
+  syncCheckboxes(key);
+  scheduleUpdate();
+}
+
+function clearAll(key) {
+  filterState[key] = new Set();
+  syncCheckboxes(key);
+  scheduleUpdate();
+}
+
+function resetAllFilters() {
+  localStorage.removeItem(STORAGE_KEY);
+  FILTER_DEFS.forEach(f => {
+    filterState[f.key] = new Set(RAW_DATA.map(d => d[f.key]));
+    syncCheckboxes(f.key);
+  });
+  loadPresetForSelection();
+}
+
+function loadPresetForSelection() {
+  const datasets = [...filterState['Dataset']];
+  const regimes = [...filterState['Train_Regime']];
+  const ds = datasets.length === 1 ? datasets[0] : 'incor';
+  const rg = regimes.length === 1 ? regimes[0] : 'default';
+
+  const cfg = PRESETS[`${ds}|${rg}`] || PRESETS[`${ds}|default`] || PRESETS['default|default'];
+  if (!cfg) return;
+
+  const dbMax = cfg.delta_b_max ?? 0.75;
+  const tSat = cfg.t_sat_min ?? 4.0;
+  const lambda = cfg.slope_lambda ?? 0.0005;
+  const tBudget = cfg.t_budget_min != null ? cfg.t_budget_min : (dbMax / (cfg.delta_b_per_min ?? 0.025));
+  const alpha = cfg.alpha_orth ?? 3.0;
+
+  document.getElementById('param-dbmax').value = dbMax;
+  document.getElementById('param-tsat').value = tSat;
+  document.getElementById('param-tbudget').value = tBudget.toFixed(1);
+  document.getElementById('param-lambda').value = lambda;
+  document.getElementById('param-alpha').value = alpha;
+
+  if (cfg.b_ref != null) {
+    document.getElementById('use-bref-override').checked = true;
+    document.getElementById('param-bref').value = cfg.b_ref;
+  } else {
+    document.getElementById('use-bref-override').checked = false;
+  }
+  scheduleUpdate();
+}
+
+function setSpaceMode(mode) {
+  if (spaceMode === mode) return;
+  spaceMode = mode;
+  document.getElementById('btn-mode-db').classList.toggle('active', mode === 'db');
+  document.getElementById('btn-mode-loss').classList.toggle('active', mode === 'loss');
+  scheduleUpdate();
+}
+
+function scheduleUpdate() {
+  saveState();
+  if (renderPending) return;
+  renderPending = true;
+  requestAnimationFrame(() => {
+    renderPending = false;
+    updateAll();
+  });
+}
+
+function minimizeScalarBounded(fn, a, b, tol = 1e-5) {
+  const gr = (Math.sqrt(5) + 1) / 2;
+  let c = b - (b - a) / gr;
+  let d = a + (b - a) / gr;
+  while (Math.abs(b - a) > tol) {
+    if (fn(c) < fn(d)) b = d;
+    else a = c;
+    c = b - (b - a) / gr;
+    d = a + (b - a) / gr;
+  }
+  const x = (a + b) / 2;
+  return { x, fun: fn(x) };
+}
+
+function clinicalHybrid(t, dbMax, k, lambda) {
+  return dbMax * (1.0 - Math.exp(-k * t)) + lambda * t;
+}
+
+function lossHybrid(t, lossRef, dlMax, k, lambdaLoss) {
+  return Math.max(0.0, lossRef - dlMax * (1.0 - Math.exp(-k * t)) - lambdaLoss * t);
+}
+
+function evaluateFilteredData() {
+  const dbMax = parseFloat(document.getElementById('param-dbmax').value);
+  const tSat = parseFloat(document.getElementById('param-tsat').value);
+  const tBudget = parseFloat(document.getElementById('param-tbudget').value);
+  const lambda = parseFloat(document.getElementById('param-lambda').value);
+  const alpha = parseFloat(document.getElementById('param-alpha').value);
+  const useBref = document.getElementById('use-bref-override').checked;
+  const brefVal = parseFloat(document.getElementById('param-bref').value);
+
+  document.getElementById('val-dbmax').textContent = dbMax.toFixed(2);
+  document.getElementById('val-tsat').textContent = tSat.toFixed(1);
+  document.getElementById('val-tbudget').textContent = tBudget.toFixed(1);
+  document.getElementById('val-lambda').textContent = lambda.toFixed(4);
+  document.getElementById('val-alpha').textContent = alpha.toFixed(1);
+  document.getElementById('val-bref').textContent = brefVal.toFixed(2);
+
+  const k = Math.log(20.0) / tSat;
+
+  const filtered = RAW_DATA.filter(row =>
+    FILTER_DEFS.every(f => filterState[f.key].has(row[f.key]))
+  );
+
+  const evaluated = filtered.map(row => {
+    const activeBref = useBref ? brefVal : row.b_ref;
+    const activeLossRef = Math.max(0.0, 1.0 - activeBref);
+    const remMargin = 1.0 - activeBref;
+    const activeDb = remMargin <= 1e-9 ? 0.0 : Math.max(0.0, (row.b_candidate - activeBref) / remMargin);
+    const activeLoss = row.loss_cand;
+    const tVal = row.train_minutes;
+
+    const upperT = Math.max(tVal * 1.5, tSat * 2.0, tBudget * 1.5);
+
+    const dbExp = clinicalHybrid(tVal, dbMax, k, lambda);
+    const optDb = minimizeScalarBounded(tc => {
+      const dt = (tVal - tc) / tBudget;
+      const ddb = (activeDb - clinicalHybrid(tc, dbMax, k, lambda)) / dbMax;
+      return dt * dt + ddb * ddb;
+    }, 0.0, upperT);
+
+    const signDb = activeDb > dbExp ? -1.0 : 1.0;
+    const dPerpDb = signDb * Math.sqrt(Math.max(0.0, optDb.fun));
+    const etaDb = Math.exp(-(dPerpDb < 0 ? 1.0 : alpha) * dPerpDb);
+    const iHybrid = Math.min(1.0, activeDb * etaDb);
+
+    const dlMax = Math.max(1e-4, activeLossRef * dbMax);
+    const lambdaLoss = activeLossRef * lambda;
+    const lossExp = lossHybrid(tVal, activeLossRef, dlMax, k, lambdaLoss);
+    const optLoss = minimizeScalarBounded(tc => {
+      const dt = (tVal - tc) / tBudget;
+      const dl = (activeLoss - lossHybrid(tc, activeLossRef, dlMax, k, lambdaLoss)) / dlMax;
+      return dt * dt + dl * dl;
+    }, 0.0, upperT);
+
+    const signLoss = activeLoss < lossExp ? -1.0 : 1.0;
+    const dPerpLoss = signLoss * Math.sqrt(Math.max(0.0, optLoss.fun));
+    const etaLoss = Math.exp(-(dPerpLoss < 0 ? 1.0 : alpha) * dPerpLoss);
+
+    return {
+      ...row,
+      activeBref,
+      activeLossRef,
+      activeDb,
+      activeLoss,
+      tClosestDb: optDb.x,
+      dbClosest: clinicalHybrid(optDb.x, dbMax, k, lambda),
+      dPerpDb,
+      etaDb,
+      iHybrid,
+      tClosestLoss: optLoss.x,
+      lossClosest: lossHybrid(optLoss.x, activeLossRef, dlMax, k, lambdaLoss),
+      dPerpLoss,
+      etaLoss,
+      isParetoDb: true,
+      isParetoLoss: true
+    };
+  });
+
+  for (let i = 0; i < evaluated.length; i++) {
+    for (let j = 0; j < evaluated.length; j++) {
+      if (i === j) continue;
+      const ti = evaluated[i].train_minutes, tj = evaluated[j].train_minutes;
+      const gi = evaluated[i].activeDb, gj = evaluated[j].activeDb;
+      const li = evaluated[i].activeLoss, lj = evaluated[j].activeLoss;
+
+      if (((tj <= ti) && (gj >= gi) && ((tj < ti) || (gj > gi))) ||
+          ((tj <= ti + TIME_TOL) && (gj > gi + 1e-6))) {
+        evaluated[i].isParetoDb = false;
+      }
+      if (((tj <= ti) && (lj <= li) && ((tj < ti) || (lj < li))) ||
+          ((tj <= ti + TIME_TOL) && (lj < li - 1e-6))) {
+        evaluated[i].isParetoLoss = false;
+      }
+    }
+  }
+
+  evaluated.sort((a, b) => b.iHybrid - a.iHybrid);
+  return { evaluated, params: { dbMax, tSat, tBudget, lambda, alpha, k } };
+}
+
+function updateAll() {
+  const { evaluated, params } = evaluateFilteredData();
+  document.getElementById('count-visible').textContent = evaluated.length;
+
+  const isDb = spaceMode === 'db';
+  const paretoKey = isDb ? 'isParetoDb' : 'isParetoLoss';
+  const yKey = isDb ? 'activeDb' : 'activeLoss';
+  const tCloseKey = isDb ? 'tClosestDb' : 'tClosestLoss';
+  const yCloseKey = isDb ? 'dbClosest' : 'lossClosest';
+  const dPerpKey = isDb ? 'dPerpDb' : 'dPerpLoss';
+
+  const dom = evaluated.filter(d => !d[paretoKey]);
+  const pareto = evaluated.filter(d => d[paretoKey]);
+  const paretoByTime = [...pareto].sort((a, b) => a.train_minutes - b.train_minutes);
+
+  const hoverFmt = d =>
+    `<b>${d.Group}</b><br>` +
+    `Modelo: ${d.Model} (${d.Stopping}) | Partição: ${d.Train_Regime}<br>` +
+    `Tempo: ${d.train_minutes.toFixed(2)} min | Acc: ${(d.accuracy * 100).toFixed(2)}%<br>` +
+    `ΔB_rel: ${d.activeDb.toFixed(4)} | Loss: ${d.activeLoss.toFixed(4)}<br>` +
+    `d_⊥: ${d[dPerpKey].toFixed(4)} | I_hybrid: <b>${d.iHybrid.toFixed(4)}</b>`;
+
+  const showProj = document.getElementById('show-projections').checked;
+  const bonusX = [], bonusY = [];
+  const paretoProjX = [], paretoProjY = [];
+  const domProjX = [], domProjY = [];
+
+  if (showProj) {
+    evaluated.forEach(d => {
+      if (d[dPerpKey] < 0) {
+        bonusX.push(d.train_minutes, d[tCloseKey], null);
+        bonusY.push(d[yKey], d[yCloseKey], null);
+      } else if (d[paretoKey]) {
+        paretoProjX.push(d.train_minutes, d[tCloseKey], null);
+        paretoProjY.push(d[yKey], d[yCloseKey], null);
+      } else {
+        domProjX.push(d.train_minutes, d[tCloseKey], null);
+        domProjY.push(d[yKey], d[yCloseKey], null);
+      }
+    });
+  }
+
+  const maxT = evaluated.length ? Math.max(...evaluated.map(d => d.train_minutes)) * 1.06 : params.tBudget;
+  const gridT = Array.from({ length: 200 }, (_, i) => (i / 199) * maxT);
+  const meanLossRef = evaluated.length
+    ? evaluated.reduce((s, d) => s + d.activeLossRef, 0) / evaluated.length
+    : 0.45;
+  const gridY = gridT.map(t =>
+    isDb
+      ? clinicalHybrid(t, params.dbMax, params.k, params.lambda)
+      : lossHybrid(t, meanLossRef, meanLossRef * params.dbMax, params.k, meanLossRef * params.lambda)
+  );
+
+  const cMax = evaluated.length ? Math.max(0.2, ...evaluated.map(d => d.iHybrid)) : 1.0;
+
+  const tracesMain = [
+    {
+      x: domProjX, y: domProjY, mode: 'lines',
+      line: { dash: 'dot', width: 0.9, color: 'rgba(148,163,184,0.32)' },
+      hoverinfo: 'skip', showlegend: false
+    },
+    {
+      x: paretoProjX, y: paretoProjY, mode: 'lines',
+      line: { dash: 'dot', width: 1.5, color: 'rgba(244,63,94,0.75)' },
+      hoverinfo: 'skip', showlegend: false
+    },
+    {
+      x: bonusX, y: bonusY, mode: 'lines',
+      line: { dash: 'dot', width: 1.5, color: 'rgba(16,185,129,0.80)' },
+      hoverinfo: 'skip', showlegend: false
+    },
+    {
+      x: gridT, y: gridY, mode: 'lines', name: 'Curva Híbrida',
+      line: { color: '#f43f5e', dash: 'dash', width: 2.5 }
+    },
+    {
+      x: paretoByTime.map(d => d.train_minutes),
+      y: paretoByTime.map(d => d[yKey]),
+      mode: 'lines', name: 'Fronteira Empírica',
+      line: { color: '#e2e8f0', width: 1.6 }
+    },
+    {
+      x: dom.map(d => d.train_minutes),
+      y: dom.map(d => d[yKey]),
+      hovertext: dom.map(hoverFmt),
+      hovertemplate: '%{hovertext}<extra></extra>',
+      mode: 'markers', name: 'Dominados',
+      marker: {
+        size: 9,
+        color: dom.map(d => d.iHybrid),
+        colorscale: 'Plasma',
+        cmin: 0,
+        cmax: cMax,
+        line: { color: '#0f172a', width: 0.8 }
+      }
+    },
+    {
+      x: pareto.map(d => d.train_minutes),
+      y: pareto.map(d => d[yKey]),
+      text: pareto.map((_, i) => `#${i + 1}`),
+      hovertext: pareto.map(hoverFmt),
+      hovertemplate: '%{hovertext}<extra></extra>',
+      mode: 'markers+text',
+      textposition: isDb ? 'top center' : 'bottom center',
+      textfont: { color: '#fda4af', size: 11 },
+      name: 'Não Dominados',
+      marker: {
+        symbol: 'diamond',
+        size: 13,
+        color: pareto.map(d => d.iHybrid),
+        colorscale: 'Plasma',
+        cmin: 0,
+        cmax: cMax,
+        colorbar: { title: 'I_hybrid', thickness: 14 },
+        line: { color: '#f43f5e', width: 2 }
+      }
+    }
+  ];
+
+  const darkLayout = {
+    uirevision: spaceMode,
+    paper_bgcolor: 'rgba(0,0,0,0)',
+    plot_bgcolor: '#0f172a',
+    font: { color: '#f1f5f9', size: 11 },
+    margin: { l: 55, r: 20, t: 42, b: 48 },
+    xaxis: { title: 'Tempo médio de treinamento (min)', gridcolor: '#1e293b' },
+    yaxis: { title: isDb ? 'Ganho Clínico Relativo (ΔB_rel)' : 'Perda Clínica Ponderada (Loss)', gridcolor: '#1e293b' },
+    legend: { orientation: 'h', y: 1.12 },
+    hovermode: 'closest'
+  };
+
+  const tracesScore = [
+    {
+      x: dom.map(d => d.train_minutes),
+      y: dom.map(d => d.iHybrid),
+      hovertext: dom.map(hoverFmt),
+      hovertemplate: '%{hovertext}<extra></extra>',
+      mode: 'markers',
+      name: 'Dominados',
+      marker: { size: 8, color: '#38bdf8', opacity: 0.75 }
+    },
+    {
+      x: pareto.map(d => d.train_minutes),
+      y: pareto.map(d => d.iHybrid),
+      text: pareto.map((_, i) => `#${i + 1}`),
+      hovertext: pareto.map(hoverFmt),
+      hovertemplate: '%{hovertext}<extra></extra>',
+      mode: 'markers+text',
+      textposition: 'top center',
+      textfont: { color: '#fda4af', size: 10 },
+      name: 'Não Dominados',
+      marker: { symbol: 'diamond', size: 12, color: '#f43f5e', line: { color: '#fff', width: 1 } }
+    }
+  ];
+
+  const layoutScore = {
+    ...darkLayout,
+    uirevision: 'score_panel',
+    yaxis: { title: 'I_hybrid_orthogonal [0, 1]', range: [-0.04, 1.05], gridcolor: '#1e293b' },
+    shapes: [
+      { type: 'line', x0: params.tSat, x1: params.tSat, y0: 0, y1: 1, line: { color: '#2dd4bf', dash: 'dot', width: 1.5 } },
+      { type: 'line', x0: params.tBudget, x1: params.tBudget, y0: 0, y1: 1, line: { color: '#fb923c', dash: 'dash', width: 1.5 } }
+    ]
+  };
+
+  if (!isInitialized) {
+    Plotly.newPlot('plot-main', tracesMain, darkLayout, { responsive: true });
+    Plotly.newPlot('plot-score', tracesScore, layoutScore, { responsive: true });
+    isInitialized = true;
+  } else {
+    Plotly.react('plot-main', tracesMain, darkLayout, { responsive: true });
+    Plotly.react('plot-score', tracesScore, layoutScore, { responsive: true });
+  }
+
+  const tbody = document.getElementById('ranking-body');
+  tbody.innerHTML = evaluated.map((d, idx) => `
+    <tr>
+      <td><strong>#${idx + 1}</strong></td>
+      <td>${d[paretoKey] ? '<span class="badge-pareto">Pareto</span>' : '—'}</td>
+      <td>${d.Train_Regime}</td>
+      <td>${d.Model}</td>
+      <td>${d.Stopping}</td>
+      <td>${d.Preprocessing}</td>
+      <td>${d.train_minutes.toFixed(2)}</td>
+      <td>${d.activeDb.toFixed(4)}</td>
+      <td>${d.activeLoss.toFixed(4)}</td>
+      <td>${d[dPerpKey].toFixed(4)}</td>
+      <td>${(isDb ? d.etaDb : d.etaLoss).toFixed(4)}</td>
+      <td><strong>${d.iHybrid.toFixed(4)}</strong></td>
+    </tr>
+  `).join('');
+}
+
+['param-dbmax', 'param-tsat', 'param-tbudget', 'param-lambda', 'param-alpha', 'param-bref'].forEach(id => {
+  document.getElementById(id).addEventListener('input', scheduleUpdate);
+});
+document.getElementById('use-bref-override').addEventListener('change', scheduleUpdate);
+document.getElementById('show-projections').addEventListener('change', scheduleUpdate);
+
+initFilters();
+if (!restoreState()) {
+  loadPresetForSelection();
+} else {
+  updateAll();
+}
+</script>
+</body>
+</html>
