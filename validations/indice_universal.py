@@ -12,7 +12,13 @@ import pandas as pd
 from scipy.optimize import minimize_scalar
 from utils import LOGS_DIR
 
-TRAIN_SUBSET_SUFFIX = "_TrainData_30pct"
+# Regex dinâmica para detectar qualquer partição no padrão "_TrainData_<N>pct"
+# (ex.: _TrainData_10pct, _TrainData_20pct, _TrainData_30pct, _TrainData_50pct, etc.)
+TRAIN_SUBSET_PATTERN = re.compile(r"_TrainData_(\d+pct)$")
+
+# Filtro de datasets ativos (use ("incor", "mms") ou None para incluir todos)
+ACTIVE_DATASETS: Optional[Tuple[str, ...]] = ("incor",)
+
 TIME_TOLERANCE_MIN = 0.1  # 6s de tolerância para evitar degraus verticais na fronteira empírica
 
 # ==============================================================================
@@ -40,44 +46,8 @@ BASE_WEIGHTS = {
 #   eta_orth = exp(-alpha_orth * d_perp), se d_perp >= 0 (abaixo da curva / déficit)
 #   eta_orth = exp(-1.0 * d_perp),        se d_perp <  0 (acima da curva / bônus natural)
 #
-# Guia de calibração de cada variável:
-# - delta_b_max (float in (0, 1]):
-#     Patamar de ganho clínico relativo esperado na transição do joelho exponencial.
-#     Representa a fração da margem clínica máxima (acima do chute ingênuo) que um
-#     modelo eficiente deve conquistar antes de entrar em retornos decrescentes.
-#     (Na curva irmã de Loss, define a queda esperada DeltaL_max = L_ref * delta_b_max).
-#
-# - t_sat_min (float > 0, em minutos):
-#     Tempo de saturação onde a componente exponencial atinge 95% de delta_b_max
-#     (pois 1 - exp(-ln(20)) = 0.95). Controla a posição do "joelho" da curva:
-#     valores menores exigem convergência mais rápida; valores maiores dão mais fôlego.
-#
-# - slope_lambda (float >= 0, em DeltaB_rel / minuto):
-#     Inclinação linear mínima exigida após o joelho (cauda longa). Impede que a
-#     curva vire um platô plano e garante penalidade para modelos muito lentos que
-#     não entregam ganho clínico proporcional ao tempo extra gasto.
-#
-# - t_budget_min (Optional[float] > 0, em minutos) -> [PARÂMETRO PRIORITÁRIO]:
-#     Orçamento temporal de referência do protocolo experimental considerado
-#     equivalente a conquistar todo o patamar delta_b_max. Normaliza o eixo X na
-#     distância ortogonal (DeltaT / t_budget_min).
-#     * Se definido (ex: 30.0), tem PRIORIDADE ABSOLUTA e ignora delta_b_per_min.
-#     * Se None, é calculado automaticamente via fallback: delta_b_max / delta_b_per_min.
-#
-# - delta_b_per_min (float > 0, em DeltaB_rel / minuto) -> [FALLBACK DE t_budget_min]:
-#     Taxa de câmbio marginal usada SOMENTE quando t_budget_min is None. Define quantos
-#     pontos de DeltaB_rel equivalem a 1 minuto de treino (t_budget_min = delta_b_max / delta_b_per_min).
-#
-# - alpha_orth (float > 0, adimensional):
-#     Rigor da penalidade aplicada à distância ortogonal normalizada d_perp >= 0 na
-#     eficiência eta_orth = exp(-alpha_orth * d_perp). Quando o modelo supera a curva
-#     (d_perp < 0), o expoente assume valor unitário (1.0) para bônus suave.
-#
-# - b_ref (Optional[float] in [0, 1)):
-#     Benefício clínico de referência (piso onde DeltaB_rel = 0 e L_ref = 1 - b_ref).
-#     * Se None, calcula automaticamente o desempenho de um classificador ingênuo
-#       que prediz sempre a classe majoritária em cada execução.
-#     * Se informado (ex: 0.55), fixa o mesmo baseline clínico para todo o estrato.
+# Ordem de busca automática na configuração:
+#   (dataset, regime) -> (dataset, "default") -> ("default", "default")
 HYBRID_CLINICAL_CONFIG: Dict[Tuple[str, str], Dict[str, Optional[float]]] = {
     ("incor", "100pct"): {
         "delta_b_max": 0.81,
@@ -88,21 +58,57 @@ HYBRID_CLINICAL_CONFIG: Dict[Tuple[str, str], Dict[str, Optional[float]]] = {
         "alpha_orth": 4.0,
         "b_ref": 0.55,
     },
+    ("incor", "50pct"): {
+        "delta_b_max": 0.74,
+        "t_sat_min": 3.5,
+        "slope_lambda": 0.0007,
+        "t_budget_min": None,
+        "delta_b_per_min": 0.028,
+        "alpha_orth": 3.5,
+        "b_ref": 0.55,
+    },
     ("incor", "30pct"): {
         "delta_b_max": 0.65,
         "t_sat_min": 3.0,
         "slope_lambda": 0.0010,
-        "t_budget_min": None,      # PRIORITÁRIO (None -> usa fallback: 0.65 / 0.030 = 21.7 min)
-        "delta_b_per_min": 0.030,  # FALLBACK usado apenas quando t_budget_min is None
+        "t_budget_min": None,
+        "delta_b_per_min": 0.030,
         "alpha_orth": 3.0,
-        "b_ref": None,
+        "b_ref": 0.55,
+    },
+    ("incor", "20pct"): {
+        "delta_b_max": 0.58,
+        "t_sat_min": 2.5,
+        "slope_lambda": 0.0012,
+        "t_budget_min": None,
+        "delta_b_per_min": 0.032,
+        "alpha_orth": 3.0,
+        "b_ref": 0.55,
+    },
+    ("incor", "10pct"): {
+        "delta_b_max": 0.48,
+        "t_sat_min": 2.0,
+        "slope_lambda": 0.0015,
+        "t_budget_min": None,
+        "delta_b_per_min": 0.035,
+        "alpha_orth": 3.0,
+        "b_ref": 0.55,
+    },
+    ("incor", "default"): {
+        "delta_b_max": 0.65,
+        "t_sat_min": 3.0,
+        "slope_lambda": 0.0010,
+        "t_budget_min": None,
+        "delta_b_per_min": 0.030,
+        "alpha_orth": 3.0,
+        "b_ref": 0.55,
     },
     ("mms", "100pct"): {
         "delta_b_max": 0.62,
         "t_sat_min": 6.0,
         "slope_lambda": 0.0004,
-        "t_budget_min": None,      # PRIORITÁRIO (None -> usa fallback: 0.62 / 0.020 = 31.0 min)
-        "delta_b_per_min": 0.020,  # FALLBACK usado apenas quando t_budget_min is None
+        "t_budget_min": None,
+        "delta_b_per_min": 0.020,
         "alpha_orth": 3.0,
         "b_ref": None,
     },
@@ -110,8 +116,8 @@ HYBRID_CLINICAL_CONFIG: Dict[Tuple[str, str], Dict[str, Optional[float]]] = {
         "delta_b_max": 0.55,
         "t_sat_min": 4.0,
         "slope_lambda": 0.0008,
-        "t_budget_min": None,      # PRIORITÁRIO (None -> usa fallback: 0.55 / 0.025 = 22.0 min)
-        "delta_b_per_min": 0.025,  # FALLBACK usado apenas quando t_budget_min is None
+        "t_budget_min": None,
+        "delta_b_per_min": 0.025,
         "alpha_orth": 3.0,
         "b_ref": None,
     },
@@ -119,12 +125,29 @@ HYBRID_CLINICAL_CONFIG: Dict[Tuple[str, str], Dict[str, Optional[float]]] = {
         "delta_b_max": 0.75,
         "t_sat_min": 5.0,
         "slope_lambda": 0.0005,
-        "t_budget_min": None,      # PRIORITÁRIO (None -> usa fallback: 0.75 / 0.025 = 30.0 min)
-        "delta_b_per_min": 0.025,  # FALLBACK usado apenas quando t_budget_min is None
+        "t_budget_min": None,
+        "delta_b_per_min": 0.025,
         "alpha_orth": 3.0,
         "b_ref": None,
     },
 }
+
+
+def _get_stratum_config(dataset: str, regime: str) -> Dict[str, Optional[float]]:
+    """Busca a configuração do estrato com fallback hierárquico para novas partições."""
+    if (dataset, regime) in HYBRID_CLINICAL_CONFIG:
+        return HYBRID_CLINICAL_CONFIG[(dataset, regime)]
+    if (dataset, "default") in HYBRID_CLINICAL_CONFIG:
+        return HYBRID_CLINICAL_CONFIG[(dataset, "default")]
+    return HYBRID_CLINICAL_CONFIG[("default", "default")]
+
+
+def _regime_sort_key(regime: str) -> Tuple[int, str]:
+    """Ordena partições numericamente de forma decrescente (100pct -> 50pct -> 30pct -> 20pct -> 10pct)."""
+    match = re.match(r"^(\d+)pct$", regime)
+    if match:
+        return (-int(match.group(1)), regime)
+    return (0, regime)
 
 
 @dataclass
@@ -229,41 +252,53 @@ def _dataset_from_group(group_name: str) -> str:
     return "unknown"
 
 
-def _technique_from_group(group_name: str) -> str:
+def _parse_group_structure(group_name: str) -> Tuple[str, str, str]:
+    """
+    Extrai (technique, regime, preprocessing) automaticamente para qualquer partição.
+    Exemplos:
+      - 'incor_dual_full_CLAHE_Norm_min_max' -> ('incor_dual_full', '100pct', 'CLAHE_Norm_min_max')
+      - 'incor_dual_full_CLAHE_TrainData_20pct' -> ('incor_dual_full_TrainData_20pct', '20pct', 'CLAHE')
+    """
     subset_tag = ""
+    regime = "100pct"
     base_name = group_name
-    if group_name.endswith(TRAIN_SUBSET_SUFFIX):
-        subset_tag = TRAIN_SUBSET_SUFFIX
-        base_name = group_name[: -len(TRAIN_SUBSET_SUFFIX)]
 
-    match = re.match(
+    subset_match = TRAIN_SUBSET_PATTERN.search(group_name)
+    if subset_match:
+        subset_tag = subset_match.group(0)
+        regime = subset_match.group(1)
+        base_name = group_name[: subset_match.start()]
+
+    tech_match = re.match(
         r"^(?P<dataset>incor|mms)_(?P<model>dual|concat|early_channel)_"
         r"(?P<stopping>full|earlyStop)(?:_|$)",
         base_name,
     )
-    core_technique = match.group(0).rstrip("_") if match else base_name
-    return f"{core_technique}{subset_tag}"
+    core_technique = tech_match.group(0).rstrip("_") if tech_match else base_name
+    technique = f"{core_technique}{subset_tag}"
+    preprocessing = base_name.removeprefix(f"{core_technique}_") or "Baseline_Raw"
+    return technique, regime, preprocessing
 
 
-def _preprocessing_label(group_name: str, technique: str) -> str:
-    label = group_name
-    if technique.endswith(TRAIN_SUBSET_SUFFIX):
-        core_tech = technique[: -len(TRAIN_SUBSET_SUFFIX)]
-        if label.endswith(TRAIN_SUBSET_SUFFIX):
-            label = label[: -len(TRAIN_SUBSET_SUFFIX)]
-        label = label.removeprefix(f"{core_tech}_")
-    else:
-        label = label.removeprefix(f"{technique}_")
-    return label or "Baseline_Raw"
-
-
-def _compact_label(name: str, max_len: int = 26) -> str:
+def _compact_label(name: str, max_len: int = 40) -> str:
     compact = (
         name.replace("CLAHE_Norm_min_max_Aug_", "CLAHE+MM+Aug_")
         .replace("CLAHE_Norm_min_max", "CLAHE+MM")
         .replace("Norm_min_max", "Norm_MM")
     )
     return compact if len(compact) <= max_len else compact[: max_len - 2] + ".."
+
+
+def _model_and_stopping_label(technique: str) -> str:
+    match = re.match(
+        r"^(?:incor|mms)_(?P<model>dual|concat|early_channel)_(?P<stopping>full|earlyStop)(?:_|$)",
+        technique,
+    )
+    if not match:
+        return technique
+
+    stopping = "early_stop" if match.group("stopping") == "earlyStop" else "full"
+    return f"{match.group('model')} / {stopping}"
 
 
 def _extract_train_seconds(timing: dict) -> float:
@@ -328,6 +363,7 @@ def load_aggregated_groups(
     w_fn: float = 2.0,
     w_cross: float = 1.5,
     w_fp: float = 1.0,
+    active_datasets: Optional[Tuple[str, ...]] = ACTIVE_DATASETS,
 ) -> pd.DataFrame:
     print(f"[1/4] Buscando arquivos JSON em: {logs_dir}", flush=True)
     if not os.path.isdir(logs_dir):
@@ -342,7 +378,10 @@ def load_aggregated_groups(
     for path in json_files:
         group_name = path.parent.name
         dataset = _dataset_from_group(group_name)
-        technique = _technique_from_group(group_name)
+        if active_datasets is not None and dataset not in active_datasets:
+            continue
+
+        technique, regime, preprocessing = _parse_group_structure(group_name)
         try:
             with path.open("r", encoding="utf-8") as stream:
                 data = json.load(stream)
@@ -352,8 +391,10 @@ def load_aggregated_groups(
                 records.append(
                     {
                         "Dataset": dataset,
+                        "Train_Regime": regime,
                         "Technique": technique,
                         "Group": group_name,
+                        "Preprocessing": preprocessing,
                         "metrics": metrics,
                     }
                 )
@@ -365,13 +406,10 @@ def load_aggregated_groups(
 
     raw_df = pd.DataFrame(records)
     rows: List[dict] = []
-    for (dataset, technique, group_name), gdf in raw_df.groupby(["Dataset", "Technique", "Group"]):
+    group_cols = ["Dataset", "Train_Regime", "Technique", "Group", "Preprocessing"]
+    for (dataset, regime, technique, group_name, preprocessing), gdf in raw_df.groupby(group_cols):
         ms: List[RunMetrics] = list(gdf["metrics"])
-        regime = "30pct" if technique.endswith(TRAIN_SUBSET_SUFFIX) else "100pct"
-        cfg = HYBRID_CLINICAL_CONFIG.get(
-            (dataset, regime),
-            HYBRID_CLINICAL_CONFIG[("default", "default")],
-        )
+        cfg = _get_stratum_config(dataset, regime)
         b_ref_override = cfg.get("b_ref")
 
         per_run_clinical = [
@@ -390,7 +428,7 @@ def load_aggregated_groups(
                 "Train_Regime": regime,
                 "Technique": technique,
                 "Group": group_name,
-                "Preprocessing": _preprocessing_label(group_name, technique),
+                "Preprocessing": preprocessing,
                 "Runs": len(ms),
                 "accuracy": float(np.mean([m.accuracy for m in ms])),
                 "accuracy_std": float(np.std([m.accuracy for m in ms], ddof=1)) if len(ms) > 1 else 0.0,
@@ -406,7 +444,12 @@ def load_aggregated_groups(
             }
         )
 
-    print(f"[2/4] {len(rows)} grupos agregados (com delta_b_rel e loss_cand calculados por execução).", flush=True)
+    detected_regimes = sorted({r["Train_Regime"] for r in rows}, key=_regime_sort_key)
+    print(
+        f"[2/4] {len(rows)} grupos agregados | Datasets: {active_datasets or 'todos'} | "
+        f"Partições detectadas: {detected_regimes}",
+        flush=True,
+    )
     return pd.DataFrame(rows)
 
 
@@ -535,7 +578,6 @@ def evaluate_clinical_orthogonal_hybrid(
         t_closest_l = float(opt_l.x)
         loss_closest = _loss_hybrid_scalar(t_closest_l, row_loss_ref, row_dl_max, k, row_lambda_loss)
 
-        # Na perda clínica, menor é melhor: ficar abaixo da curva (loss_val < loss_expected) é bônus (d_perp_l < 0)
         sign_loss = -1.0 if loss_val < loss_expected else 1.0
         d_perp_l = sign_loss * raw_dist_l
         active_alpha_l = 1.0 if d_perp_l < 0 else alpha
@@ -729,8 +771,11 @@ def plot_clinical_hybrid_dashboard(
             bbox=dict(boxstyle="circle,pad=0.14", fc="white", ec="crimson", lw=0.9, alpha=0.95),
             zorder=7,
         )
-        short_name = _compact_label(row["Preprocessing"], max_len=26)
-        legend_lines.append(f" {rank_num}. {short_name} ({row['i_hybrid_orthogonal']:.3f})")
+        model_label = _model_and_stopping_label(row["Technique"])
+        short_name = _compact_label(row["Preprocessing"], max_len=40)
+        legend_lines.append(
+            f" {rank_num}. [{model_label}] {short_name} ({row['i_hybrid_orthogonal']:.3f})"
+        )
 
     ax1.text(
         0.98,
@@ -898,7 +943,6 @@ def plot_clinical_loss_dashboard(
     y_pad = max(0.01, (y_max_data - y_min_data) * 0.14)
     ax1.set_ylim(max(0.0, y_min_data - y_pad), min(1.02, y_max_data + y_pad))
 
-    # Segmentos de projeção ortogonal (verde quando abaixo da curva decrescente = bônus)
     for row in df.itertuples():
         if abs(row.d_orthogonal_loss_norm) > 1e-4:
             is_bonus = row.d_orthogonal_loss_norm < 0
@@ -944,9 +988,11 @@ def plot_clinical_loss_dashboard(
             bbox=dict(boxstyle="circle,pad=0.14", fc="white", ec="crimson", lw=0.9, alpha=0.95),
             zorder=7,
         )
-        short_name = _compact_label(row["Preprocessing"], max_len=24)
+        model_label = _model_and_stopping_label(row["Technique"])
+        short_name = _compact_label(row["Preprocessing"], max_len=40)
         legend_lines.append(
-            f" {rank_num}. {short_name} (L={row['loss_cand']:.3f} | I={row['i_hybrid_orthogonal']:.3f})"
+            f" {rank_num}. [{model_label}] {short_name} "
+            f"(L={row['loss_cand']:.3f} | I={row['i_hybrid_orthogonal']:.3f})"
         )
 
     ax1.text(
@@ -1043,23 +1089,25 @@ def plot_clinical_loss_dashboard(
 
 
 def run_clinical_hybrid_validation() -> pd.DataFrame:
-    df_groups = load_aggregated_groups(**BASE_WEIGHTS)
+    df_groups = load_aggregated_groups(**BASE_WEIGHTS, active_datasets=ACTIVE_DATASETS)
     if df_groups.empty:
-        print("Nenhum dado válido encontrado nos logs.", flush=True)
+        print("Nenhum dado válido encontrado nos logs para os datasets ativos.", flush=True)
         return pd.DataFrame()
 
     print("[3/4] Avaliando Curvas Híbridas (ΔB_rel crescente e Loss decrescente) por estrato...", flush=True)
     all_results: List[pd.DataFrame] = []
     all_pareto_tables: List[pd.DataFrame] = []
 
-    for (dataset, regime), sub_df in df_groups.groupby(["Dataset", "Train_Regime"], sort=True):
+    strata = sorted(
+        df_groups.groupby(["Dataset", "Train_Regime"], sort=False),
+        key=lambda item: (item[0][0], _regime_sort_key(item[0][1])),
+    )
+
+    for (dataset, regime), sub_df in strata:
         stratum_id = f"{dataset}_{regime}"
         stratum_title = f"Dataset: {dataset.upper()} | Treinamento: {regime}"
 
-        cfg = HYBRID_CLINICAL_CONFIG.get(
-            (dataset, regime),
-            HYBRID_CLINICAL_CONFIG[("default", "default")],
-        )
+        cfg = _get_stratum_config(dataset, regime)
 
         df_marked = mark_nondominated(sub_df)
         df_val, params = evaluate_clinical_orthogonal_hybrid(df_marked, cfg)
